@@ -1,10 +1,12 @@
 # Metatron — STATUS
 
 **Updated:** 2026-12-26  
-**Phase:** 5 complete · Worker live → finish secrets + remote D1 migration + Pages + API_BASE committed
+**Phase:** 5 complete · Worker live → finish secrets + remote D1 migration + Pages + smoke tests
+
+> **Free-tier rule:** This file is the single source of truth for the next AI. Update it in the same change as any work. Sessions can end without warning.
 
 ## One-liner
-PWA ready: service worker (network-first HTML, never cache API), manifest icons, install from drawer (native + iOS guided sheet). Admin + map + host shells from prior phases.
+PWA ready: service worker (network-first HTML, never cache API), manifest icons, install from drawer (native + iOS guided sheet). Admin + map + host shells from prior phases. Docs now state free-tier continuity (every AI must keep STATUS / HANDOFF / README / BLUEPRINT current).
 
 ## Done
 - [x] Phase 0–3
@@ -26,9 +28,9 @@ PWA ready: service worker (network-first HTML, never cache API), manifest icons,
 
 ## Next task (Deploy finish)
 
-1. Create D1 database; uncomment binding in `worker/wrangler.toml`; run migration
-2. Set Worker secrets: `ADMIN_PASSWORD`, Cloudinary API Secret (and Key if not already)
-3. `wrangler deploy` Worker → set real `API_BASE` in `js/shared.js`
+1. Confirm remote D1 migration applied (`npx wrangler d1 migrations apply metatron --remote` if needed). Binding + database_id already in `worker/wrangler.toml`.
+2. Set Worker secrets (if not set): `ADMIN_PASSWORD`, `CLOUDINARY_API_SECRET` (and Key / cloud name if missing)
+3. Confirm Worker deploy is current; `API_BASE` already set in `js/shared.js`
 4. Deploy static site to Cloudflare Pages (`metatron` project)
 5. Smoke-test: map catalog, host auth, admin unlock, PWA install, offline HTML shell
 
@@ -54,3 +56,4 @@ grep -q "icon-192.png" /home/workdir/artifacts/metatron/manifest.json
 | 2026-12-26 | Phase 4: admin panel |
 | 2026-12-26 | Phase 5: PWA (SW, manifest, install) |
 | 2026-12-26 | Logo refinement: transparent PNGs, electric wordmark, white mono, PWA icons regenerated |
+| 2026-12-26 | Docs: free-tier continuity rule (STATUS / HANDOFF / README / BLUEPRINT must stay current across AI chats) |

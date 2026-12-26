@@ -2,6 +2,17 @@
 
 **Last updated:** 2026-12-26
 
+## Free-tier continuity (mandatory)
+
+This project is built on **AI free tier**. Sessions can end at any time (rate limits, context cuts, chat resets). There is no shared memory between chats.
+
+**Every AI must:**
+1. Treat `STATUS.md` as the single source of truth for **where we were, where we are, and what is next**.
+2. Update docs **in the same change** as the work — never “I’ll document later.”
+3. Before ending (or when limits may hit): leave STATUS, HANDOFF, README, and BLUEPRINT accurate enough that a cold AI can resume without guessing.
+
+Files to keep in sync: `STATUS.md` · `HANDOFF.md` · `README.md` · `BLUEPRINT.md`.
+
 ## What this project is
 **Metatron** — live map of events/parties in Angola. Map-first PWA. New app, completely separate from Tem Gelo.
 
@@ -17,13 +28,14 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 ## Current phase
 **Phase 5 complete.** PWA (SW, manifest, install) + docs.
 **Worker live:** `https://metatron-api.antilopesao.workers.dev`
-**Next:** Finish secrets, ensure **remote** D1 migration, Pages, push `API_BASE`.
+**Next:** Finish secrets, ensure **remote** D1 migration, Pages deploy + smoke tests. (`API_BASE` already set in `js/shared.js`.)
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.
 - Merge this repo with Tem Gelo.
 - Add a JS framework unless product complexity forces it later.
 - Invent open event categories outside the curated list without product approval.
+- Leave docs stale after a change (free-tier continuity breaks).
 
 ## Credentials (non-secret parts only)
 | Service | Value |
@@ -43,10 +55,11 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - Legacy JPEGs kept for reference; UI uses PNGs
 
 ## How to continue
-1. Read `STATUS.md` (exact next task).
+1. Read `STATUS.md` (exact next task — start here).
 2. Read `BLUEPRINT.md` (architecture, schema, colours, API).
 3. Read `README.md` (quick orientation).
-4. Implement only the next task listed in STATUS. Update STATUS + BLUEPRINT + README in the same change.
+4. Implement only the next task listed in STATUS.
+5. **In the same change:** update STATUS + HANDOFF + README + BLUEPRINT so the next AI stays current.
 
 ## Stack reminder
 Static HTML/CSS/JS · Cloudflare Pages · Worker · D1 · Leaflet · PWA · Cloudinary signed uploads. Free tier.

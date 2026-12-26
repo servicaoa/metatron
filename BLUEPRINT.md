@@ -7,7 +7,9 @@ Live map of events in Angola. Map is the product.
 
 ## Documentation rule
 
-Keep README.md, BLUEPRINT.md, and STATUS.md in sync. After every important change, update all three in the same change. HANDOFF.md must stay accurate for cold handoffs.
+**AI free tier:** sessions can end at any time. Docs are continuity between chats.
+
+After every important change, update **STATUS.md**, **HANDOFF.md**, **README.md**, and **BLUEPRINT.md** in the same change. STATUS is the single source of truth for was / is / next. HANDOFF is the cold-start entry for a new AI.
 
 ## Product decisions (locked)
 

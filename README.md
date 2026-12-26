@@ -4,16 +4,21 @@ Live map of what’s happening in Angola — parties, concerts, réveillon, and 
 
 **Map first.** Pins show events with colour-coded status. Tap → card → confirm presence. Hosts publish in minutes. Promo bar is paid.
 
-**Status:** Phase 5 complete (PWA). API not deployed yet — D1 id still placeholder.  
+**Status:** Phase 5 complete (PWA). Worker live; D1 bound. Next: secrets + remote migration check + Pages + smoke tests.  
 **Planned live URL:** https://metatron.pages.dev
 
 ## Documentation rule (standing order)
 
-**After every important change, update README.md, BLUEPRINT.md, and STATUS.md in the same change.**
+**Built on AI free tier.** Chats can end at any time. Docs are the only continuity between AIs.
 
-Important = auth, map rules, colours, categories, API routes, host/admin flows, PWA, deploy, or any user-facing behaviour described in the docs.
+**After every important change, update README.md, BLUEPRINT.md, STATUS.md, and HANDOFF.md in the same change** — not later.
 
-Also keep `HANDOFF.md` accurate so a new AI can resume cold.
+- `STATUS.md` = where we were / are / next task (single source of truth for the next AI)
+- `HANDOFF.md` = cold-start entry for a new AI
+- `BLUEPRINT.md` = architecture, schema, API, product rules
+- `README.md` = orientation
+
+Important = auth, map rules, colours, categories, API routes, host/admin flows, PWA, deploy, or any user-facing behaviour described in the docs. If the next AI would otherwise guess, document it now.
 
 ## Quick start (when deployed)
 
@@ -59,4 +64,4 @@ Sibling project at `../temgelo/`. Same architectural patterns (static + Worker +
 
 ## Current phase
 
-See **STATUS.md**. Phase 5 done → next is **deploy** (D1 + Worker + Pages + real `API_BASE`).
+See **STATUS.md**. Phase 5 done → next is **deploy finish** (secrets, remote D1 check, Pages, smoke tests). Worker + `API_BASE` already live.
