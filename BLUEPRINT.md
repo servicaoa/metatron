@@ -2,8 +2,8 @@
 
 Live map of events in Angola. Map is the product.
 
-**Planned live:** https://metatron.pages.dev  
-**Updated:** 2026-12-26 (Phase 5)
+**Live:** https://metatronangola.pages.dev  
+**Updated:** 2026-12-26 (UI polish · password reset · anunciar · migration 0002)
 
 ## Documentation rule
 

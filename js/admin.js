@@ -22,14 +22,23 @@
     $("refresh-hosts")?.addEventListener("click", loadHosts);
     $("refresh-events")?.addEventListener("click", loadEvents);
     $("refresh-reports")?.addEventListener("click", loadReports);
+    $("refresh-resets")?.addEventListener("click", loadResets);
+    $("refresh-ads")?.addEventListener("click", loadAds);
     $("form-promo")?.addEventListener("submit", addPromo);
 
-    document.querySelectorAll(".host-nav-btn[data-tab]").forEach((btn) => {
+    document.querySelectorAll(".pw-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = $(btn.dataset.target);
+        if (!input) return;
+        input.type = input.type === "password" ? "text" : "password";
+      });
+    });
+
+    document.querySelectorAll(".side-btn[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
     if (adminPassword) {
-      // try silent unlock
       showAdmin();
       loadHosts();
     }
@@ -117,16 +126,115 @@
   }
 
   function switchTab(name) {
-    ["hosts", "events", "reports", "promo"].forEach((n) => {
+    ["hosts", "events", "reports", "promo", "resets", "ads"].forEach((n) => {
       $("tab-" + n)?.classList.toggle("hidden", n !== name);
     });
-    document.querySelectorAll(".host-nav-btn[data-tab]").forEach((btn) => {
+    document.querySelectorAll(".side-btn[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === name);
     });
     if (name === "hosts") loadHosts();
     if (name === "events") loadEvents();
     if (name === "reports") loadReports();
     if (name === "promo") loadPromo();
+    if (name === "resets") loadResets();
+    if (name === "ads") loadAds();
+  }
+
+  async function loadResets() {
+    const root = $("resets-table");
+    if (!root) return;
+    root.innerHTML = '<p class="muted">A carregar…</p>';
+    try {
+      const data = await adminFetch("/admin/password-resets");
+      const list = data.requests || [];
+      if (!list.length) {
+        root.innerHTML = '<p class="muted">Sem pedidos.</p>';
+        return;
+      }
+      root.innerHTML = "";
+      list.forEach((r) => {
+        const el = document.createElement("div");
+        el.className = "admin-row";
+        el.innerHTML = `
+          <strong>@${escapeHtml(r.username)}</strong>
+          <div class="meta">${escapeHtml(r.email || "—")} · ${escapeHtml(r.phone || "—")}<br/>${escapeHtml(r.status)} · ${escapeHtml(r.created_at || "")}</div>
+          <div class="actions">
+            ${r.status === "open" ? `<button type="button" data-act="clear">Limpar password</button>` : ""}
+            ${r.status !== "closed" ? `<button type="button" data-act="close">Fechar</button>` : ""}
+          </div>`;
+        el.querySelector('[data-act="clear"]')?.addEventListener("click", async () => {
+          try {
+            await adminFetch("/admin/moderate", {
+              method: "POST",
+              body: { action: "clear_password", username: r.username, requestId: r.id },
+            });
+            toast("Password limpa — contacta o host");
+            loadResets();
+          } catch {
+            toast("Falha");
+          }
+        });
+        el.querySelector('[data-act="close"]')?.addEventListener("click", async () => {
+          try {
+            await adminFetch("/admin/moderate", {
+              method: "POST",
+              body: { action: "close_reset", requestId: r.id },
+            });
+            loadResets();
+          } catch {
+            toast("Falha");
+          }
+        });
+        root.appendChild(el);
+      });
+    } catch {
+      root.innerHTML = '<p class="muted">Erro (aplica migration 0002 se faltar).</p>';
+    }
+  }
+
+  async function loadAds() {
+    const root = $("ads-table");
+    if (!root) return;
+    root.innerHTML = '<p class="muted">A carregar…</p>';
+    try {
+      const data = await adminFetch("/admin/ads");
+      const list = data.requests || [];
+      if (!list.length) {
+        root.innerHTML = '<p class="muted">Sem pedidos de anúncio.</p>';
+        return;
+      }
+      root.innerHTML = "";
+      list.forEach((r) => {
+        const el = document.createElement("div");
+        el.className = "admin-row";
+        const brand = r.brand || r.company || r.eventTitle || "Pedido";
+        el.innerHTML = `
+          <strong>${escapeHtml(brand)}</strong>
+          <div class="meta">${escapeHtml(r.contactName || "")} · ${escapeHtml(r.whatsapp || r.phone || "")}<br/>
+          ${escapeHtml(r.goal || r.message || "")}<br/>
+          ${escapeHtml(r.status)} · ${escapeHtml(r.createdAt || r.created_at || "")}</div>
+          <div class="actions">
+            <button type="button" data-st="contacted">Contactado</button>
+            <button type="button" data-st="closed">Fechar</button>
+          </div>`;
+        el.querySelectorAll("[data-st]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              await adminFetch("/admin/moderate", {
+                method: "POST",
+                body: { action: "ad_status", requestId: r.id, status: btn.dataset.st },
+              });
+              loadAds();
+            } catch {
+              toast("Falha");
+            }
+          });
+        });
+        root.appendChild(el);
+      });
+    } catch {
+      root.innerHTML = '<p class="muted">Erro (aplica migration 0002 se faltar).</p>';
+    }
   }
 
   // ─── hosts ───────────────────────────────────────────────

@@ -16,7 +16,8 @@ Files to keep in sync: `STATUS.md` · `HANDOFF.md` · `README.md` · `BLUEPRINT.
 ## What this project is
 **Metatron** — live map of events/parties in Angola. Map-first PWA. New app, completely separate from Tem Gelo.
 
-Live (planned): `metatron.pages.dev` (not deployed yet).
+Live site: `https://metatronangola.pages.dev`  
+Worker: `https://metatron-api.antilopesao.workers.dev`
 
 ## Where the code lives
 ```
@@ -26,9 +27,11 @@ Live (planned): `metatron.pages.dev` (not deployed yet).
 Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patterns only, never mix runtimes or D1 databases.
 
 ## Current phase
-**Phase 5 complete.** PWA (SW, manifest, install) + docs.
-**Worker live:** `https://metatron-api.antilopesao.workers.dev`
-**Next:** Finish secrets, ensure **remote** D1 migration, Pages deploy + smoke tests. (`API_BASE` already set in `js/shared.js`.)
+**UI polish + auth/ads/password-reset shipped in code.**  
+**Next (ops):** apply remote migration `0002_resets_ads.sql`, redeploy Worker, publish Pages, smoke-test.
+- `npx wrangler d1 migrations apply metatron --remote` (from `worker/`)
+- `npx wrangler deploy` (Worker)
+- Republish Cloudflare Pages project for `metatronangola.pages.dev`
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.

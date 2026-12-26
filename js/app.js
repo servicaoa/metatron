@@ -28,10 +28,10 @@
   ];
 
   const STATUS_LABEL = {
-    available: "Disponível",
-    urgent: "A começar",
+    available: "Bilhetes disponíveis",
+    urgent: "Começa em breve",
     live: "A decorrer",
-    closed: "Esgotado / terminou",
+    closed: "Bilhetes esgotados",
   };
 
   let map;
@@ -74,7 +74,7 @@
     const bounds = L.latLngBounds(ANGOLA_BOUNDS[0], ANGOLA_BOUNDS[1]);
     map = L.map("map", {
       zoomControl: false,
-      attributionControl: true,
+      attributionControl: false,
       maxBounds: bounds,
       maxBoundsViscosity: 0.85,
       minZoom: 5,
@@ -84,11 +84,20 @@
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      attribution: "",
     }).addTo(map);
+    // Minimal OSM credit (license); kept tiny via CSS
+    const attr = L.control.attribution({ prefix: false, position: "bottomleft" });
+    attr.addAttribution('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>');
+    attr.addTo(map);
 
     markersLayer = L.layerGroup().addTo(map);
     map.on("click", () => closeCard());
+    map.on("move zoom", () => {
+      if (!selectedId) return;
+      const ev = allEvents.find((e) => e.id === selectedId);
+      if (ev) positionCardAbovePin(ev);
+    });
   }
 
   function initUI() {
@@ -120,13 +129,9 @@
       if (ev) openDetail(ev, false);
     });
     $("card-report")?.addEventListener("click", reportSelected);
-    $("card-flyer-open")?.addEventListener("click", () => {
+    $("card-flyer-btn")?.addEventListener("click", () => {
       const img = $("card-flyer");
-      if (img && img.src) openLightbox(img.src);
-    });
-    $("card-flyer")?.addEventListener("click", () => {
-      const img = $("card-flyer");
-      if (img && img.src) openLightbox(img.src);
+      if (img && img.getAttribute("src")) openLightbox(img.src);
     });
 
     $("detail-close")?.addEventListener("click", closeDetail);
@@ -323,6 +328,25 @@
   }
 
   // ─── card / detail ───────────────────────────────────────
+  function formatPriceInfo(raw) {
+    if (!raw) return "";
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) {
+        return parsed
+          .map((t) => {
+            const label = (t.label || "Bilhete").trim();
+            const amt = t.amount != null ? String(t.amount) : "";
+            return amt ? label + ": " + amt + " Kz" : label;
+          })
+          .join(" · ");
+      }
+    } catch {
+      /* plain text */
+    }
+    return String(raw);
+  }
+
   function openCard(ev) {
     selectedId = ev.id;
     const state = ev.pinState || "available";
@@ -340,19 +364,18 @@
     $("card-meta").textContent = formatTimeRange(ev.startAt, ev.endAt);
     const place = [ev.venue, ev.neighborhood].filter(Boolean).join(" · ") || "Local no mapa";
     $("card-place").textContent = place;
-    $("card-price").textContent = ev.priceInfo || "";
-    $("card-price").classList.toggle("hidden", !ev.priceInfo);
+    const priceText = formatPriceInfo(ev.priceInfo);
+    $("card-price").textContent = priceText;
+    $("card-price").classList.toggle("hidden", !priceText);
 
     const flyer = $("card-flyer");
-    const flyerOpen = $("card-flyer-open");
+    const flyerBtn = $("card-flyer-btn");
     if (ev.flyerUrl) {
       flyer.src = ev.flyerUrl;
-      flyer.classList.remove("hidden");
-      flyerOpen.classList.remove("hidden");
+      flyerBtn.classList.remove("hidden");
     } else {
       flyer.removeAttribute("src");
-      flyer.classList.add("hidden");
-      flyerOpen.classList.add("hidden");
+      flyerBtn.classList.add("hidden");
     }
 
     const wa = $("card-wa");
@@ -370,12 +393,46 @@
       call.classList.add("hidden");
     }
 
-    $("event-card").classList.remove("hidden");
+    const card = $("event-card");
+    card.classList.remove("hidden");
+    positionCardAbovePin(ev);
+  }
+
+  function positionCardAbovePin(ev) {
+    const card = document.getElementById("event-card");
+    if (!card || !map || !Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) {
+      card?.classList.remove("card-anchored");
+      return;
+    }
+    const pt = map.latLngToContainerPoint([ev.lat, ev.lng]);
+    const mapEl = document.getElementById("map");
+    const mapRect = mapEl.getBoundingClientRect();
+    const cardW = Math.min(22 * 16, window.innerWidth - 20);
+    const cardH = card.offsetHeight || 200;
+    let left = mapRect.left + pt.x - cardW / 2;
+    let top = mapRect.top + pt.y - cardH - 18; // above pin
+    left = Math.max(8, Math.min(left, window.innerWidth - cardW - 8));
+    if (top < 56) top = mapRect.top + pt.y + 22; // flip below if needed
+    card.classList.add("card-anchored");
+    card.style.width = cardW + "px";
+    card.style.left = left + "px";
+    card.style.top = top + "px";
+    card.style.bottom = "auto";
+    card.style.transform = "none";
   }
 
   function closeCard() {
     selectedId = null;
-    document.getElementById("event-card")?.classList.add("hidden");
+    const card = document.getElementById("event-card");
+    if (card) {
+      card.classList.add("hidden");
+      card.classList.remove("card-anchored");
+      card.style.left = "";
+      card.style.top = "";
+      card.style.bottom = "";
+      card.style.width = "";
+      card.style.transform = "";
+    }
   }
 
   function openDetail(ev, focusRsvp) {
@@ -394,7 +451,7 @@
       <h2>${escapeHtml(ev.title || "")}</h2>
       <p class="card-meta">${escapeHtml(formatTimeRange(ev.startAt, ev.endAt))}</p>
       <p class="card-place">${escapeHtml([ev.venue, ev.neighborhood].filter(Boolean).join(" · "))}</p>
-      ${ev.priceInfo ? `<p class="card-price">${escapeHtml(ev.priceInfo)}</p>` : ""}
+      ${ev.priceInfo ? `<p class="card-price">${escapeHtml(formatPriceInfo(ev.priceInfo))}</p>` : ""}
       ${ev.lateEntry ? `<p class="card-meta">Entrada tardia permitida</p>` : ""}
       <p class="desc">${escapeHtml(ev.description || "Sem descrição.")}</p>
       <form class="rsvp-form" id="rsvp-form">

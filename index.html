@@ -30,10 +30,10 @@
   </header>
 
   <div class="legend" id="legend">
-    <div class="legend-item"><span class="dot available"></span> Disponível</div>
-    <div class="legend-item"><span class="dot urgent"></span> A começar</div>
+    <div class="legend-item"><span class="dot available"></span> Bilhetes disponíveis</div>
+    <div class="legend-item"><span class="dot urgent"></span> Começa em breve</div>
     <div class="legend-item"><span class="dot live"></span> A decorrer</div>
-    <div class="legend-item"><span class="dot closed"></span> Esgotado / terminou</div>
+    <div class="legend-item"><span class="dot closed"></span> Bilhetes esgotados</div>
   </div>
 
   <div class="map-tools">
@@ -97,25 +97,30 @@
 
   <div class="event-card hidden" id="event-card" role="dialog" aria-modal="true" aria-labelledby="card-title">
     <button type="button" class="card-close" id="card-close" aria-label="Fechar">×</button>
-    <div class="card-flyer-wrap">
-      <img id="card-flyer" class="card-flyer hidden" alt="Flyer" />
-      <button type="button" class="card-flyer-open hidden" id="card-flyer-open" aria-label="Ampliar flyer">⛶</button>
+    <div class="card-top">
+      <div class="card-main">
+        <div class="card-badges">
+          <span class="badge-status" id="card-status"></span>
+          <span class="badge-cat" id="card-category"></span>
+        </div>
+        <h2 id="card-title"></h2>
+        <p class="card-meta" id="card-meta"></p>
+        <p class="card-place" id="card-place"></p>
+        <p class="card-price" id="card-price"></p>
+      </div>
+      <button type="button" class="card-flyer-thumb hidden" id="card-flyer-btn" aria-label="Ver flyer">
+        <img id="card-flyer" class="card-flyer" alt="Flyer" />
+      </button>
     </div>
     <div class="card-body">
-      <div class="card-badges">
-        <span class="badge-status" id="card-status"></span>
-        <span class="badge-cat" id="card-category"></span>
-      </div>
-      <h2 id="card-title"></h2>
-      <p class="card-meta" id="card-meta"></p>
-      <p class="card-place" id="card-place"></p>
-      <p class="card-price" id="card-price"></p>
       <div class="card-actions">
-        <button type="button" class="btn-primary" id="card-rsvp">Confirmar presença</button>
-        <button type="button" class="btn-secondary" id="card-more">Ver mais</button>
-        <a class="btn-wa hidden" id="card-wa" target="_blank" rel="noopener">WhatsApp</a>
-        <a class="btn-call hidden" id="card-call">Ligar</a>
-        <button type="button" class="btn-ghost" id="card-report">Reportar</button>
+        <button type="button" class="btn-primary btn-card-primary" id="card-rsvp">Confirmar presença</button>
+        <div class="card-actions-row">
+          <button type="button" class="btn-secondary btn-sm" id="card-more">Ver mais</button>
+          <a class="btn-wa btn-sm hidden" id="card-wa" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="btn-call btn-sm hidden" id="card-call">Ligar</a>
+          <button type="button" class="btn-ghost btn-sm" id="card-report">Reportar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -150,6 +155,11 @@
         <span id="promo-sub"></span>
       </div>
       <button type="button" class="promo-cta" id="promo-cta">Ver no mapa</button>
+    </div>
+    <div class="anuncie-bar" id="anuncie-bar">
+      <span class="anuncie-tag">ANUNCIE</span>
+      <p class="anuncie-msg">Organizador? Destaque o seu evento no mapa e ganhe mais visibilidade.</p>
+      <a class="anuncie-cta" href="anunciar.html">Quero anunciar</a>
     </div>
   </div>
 

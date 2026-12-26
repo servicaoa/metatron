@@ -11,15 +11,14 @@
   <link rel="stylesheet" href="css/host.css" />
 </head>
 <body class="host-page">
-  <header class="top-bar">
+  <header class="top-bar host-top">
     <a href="index.html" class="brand" aria-label="Metatron">
       <img src="images/logo-wordmark.png" alt="Metatron" class="brand-logo" />
     </a>
     <div class="top-meta" id="host-label">Organizador</div>
   </header>
 
-  <!-- Auth views -->
-  <main class="host-shell" id="view-auth">
+  <main class="host-shell host-auth-shell" id="view-auth">
     <div class="host-card">
       <div class="tab-row">
         <button type="button" class="tab active" data-tab="login">Entrar</button>
@@ -32,152 +31,209 @@
         <label>Password</label>
         <div class="pw-row">
           <input name="password" type="password" required autocomplete="current-password" id="login-pw" />
-          <button type="button" class="pw-toggle" data-target="login-pw" aria-label="Mostrar">👁</button>
+          <button type="button" class="pw-toggle" data-target="login-pw" aria-label="Mostrar password">
+            <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+          </button>
         </div>
         <label class="check-row"><input type="checkbox" name="remember" checked /> Manter sessão iniciada</label>
         <button type="submit" class="btn-primary">Entrar</button>
+        <p class="muted small"><button type="button" class="link-btn" id="btn-show-forgot">Esqueci a password</button></p>
       </form>
 
       <form id="form-register" class="auth-form hidden">
         <label>Nome público</label>
         <input name="name" required autocomplete="name" />
         <label>Username</label>
-        <input name="username" required autocomplete="username" pattern="[a-zA-Z0-9_]{3,24}" />
-        <label>Email (opcional)</label>
-        <input name="email" type="email" autocomplete="email" />
+        <input name="username" required autocomplete="username" pattern="[a-z0-9_]{3,24}" maxlength="24" id="reg-username" />
+        <p class="field-hint">3–24 caracteres: só letras minúsculas, números e _ (sem espaços).</p>
+        <label>Email</label>
+        <input name="email" type="email" required autocomplete="email" />
+        <label>Telefone</label>
+        <input name="phone" type="tel" required autocomplete="tel" placeholder="9xx xxx xxx" />
         <label>Password</label>
         <div class="pw-row">
           <input name="password" type="password" required minlength="6" autocomplete="new-password" id="reg-pw" />
-          <button type="button" class="pw-toggle" data-target="reg-pw" aria-label="Mostrar">👁</button>
+          <button type="button" class="pw-toggle" data-target="reg-pw" aria-label="Mostrar password">
+            <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+          </button>
         </div>
         <label>WhatsApp (opcional)</label>
         <input name="whatsapp" type="tel" placeholder="9xx xxx xxx" />
-        <label>Telefone (opcional)</label>
-        <input name="phone" type="tel" />
         <label class="check-row"><input type="checkbox" name="remember" checked /> Manter sessão iniciada</label>
         <button type="submit" class="btn-primary">Criar conta</button>
       </form>
+
+      <form id="form-forgot" class="auth-form hidden">
+        <h2 class="auth-sub">Recuperar password</h2>
+        <p class="muted small">O pedido vai para o admin. Depois de limparem a password, volta aqui e define uma nova.</p>
+        <label>Username</label>
+        <input name="username" required pattern="[a-z0-9_]{3,24}" />
+        <label>Email (o da conta)</label>
+        <input name="email" type="email" />
+        <label>Telefone (o da conta)</label>
+        <input name="phone" type="tel" />
+        <p class="field-hint">Indica email ou telefone da conta para o admin te contactar.</p>
+        <button type="submit" class="btn-primary">Enviar pedido</button>
+        <p class="muted small"><button type="button" class="link-btn" id="btn-back-login">← Voltar ao login</button></p>
+      </form>
+
+      <form id="form-set-password" class="auth-form hidden">
+        <h2 class="auth-sub">Definir nova password</h2>
+        <p class="muted small">Usa o username e o email ou telefone da conta (prova de contacto).</p>
+        <label>Username</label>
+        <input name="username" required pattern="[a-z0-9_]{3,24}" id="set-username" />
+        <label>Email da conta</label>
+        <input name="email" type="email" />
+        <label>Telefone da conta</label>
+        <input name="phone" type="tel" />
+        <label>Nova password</label>
+        <div class="pw-row">
+          <input name="password" type="password" required minlength="6" id="set-pw" autocomplete="new-password" />
+          <button type="button" class="pw-toggle" data-target="set-pw" aria-label="Mostrar password">
+            <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+          </button>
+        </div>
+        <button type="submit" class="btn-primary">Guardar password</button>
+        <p class="muted small"><button type="button" class="link-btn" id="btn-back-login-2">← Voltar ao login</button></p>
+      </form>
+
       <p class="form-error hidden" id="auth-error"></p>
       <p class="muted small"><a href="index.html">← Voltar ao mapa</a></p>
     </div>
   </main>
 
-  <!-- Logged-in shell -->
-  <main class="host-shell hidden" id="view-app">
-    <nav class="host-nav">
-      <button type="button" class="host-nav-btn active" data-view="list">Meus eventos</button>
-      <button type="button" class="host-nav-btn" data-view="form">Novo evento</button>
-      <button type="button" class="host-nav-btn" data-view="profile">Perfil</button>
-      <button type="button" class="host-nav-btn ghost" id="btn-logout">Sair</button>
-    </nav>
-
-    <!-- Events list -->
-    <section class="host-section" id="sec-list">
-      <div class="section-head">
-        <h1>Meus eventos</h1>
-        <button type="button" class="btn-primary btn-sm" id="btn-new-event">+ Novo</button>
-      </div>
-      <div id="events-list" class="events-list">
-        <p class="muted" id="events-empty">A carregar…</p>
-      </div>
-    </section>
-
-    <!-- Event form -->
-    <section class="host-section hidden" id="sec-form">
-      <div class="section-head">
-        <h1 id="form-title">Novo evento</h1>
-        <button type="button" class="btn-ghost btn-sm" id="btn-cancel-form">Cancelar</button>
-      </div>
-      <form id="form-event" class="event-form">
-        <input type="hidden" name="id" id="ev-id" />
-        <label>Título</label>
-        <input name="title" id="ev-title" required maxlength="120" />
-        <label>Categoria</label>
-        <select name="category" id="ev-category" required></select>
-        <label>Descrição</label>
-        <textarea name="description" id="ev-description" rows="3" maxlength="2000"></textarea>
-        <div class="row-2">
-          <div>
-            <label>Início</label>
-            <input type="datetime-local" name="startAt" id="ev-start" required />
-          </div>
-          <div>
-            <label>Fim</label>
-            <input type="datetime-local" name="endAt" id="ev-end" required />
-          </div>
+  <div class="host-layout hidden" id="view-app">
+    <aside class="side-nav" id="host-side">
+      <div class="side-brand">Organizador</div>
+      <button type="button" class="side-btn active" data-view="list">Meus eventos</button>
+      <button type="button" class="side-btn" data-view="form">Novo evento</button>
+      <button type="button" class="side-btn" data-view="profile">Perfil</button>
+      <button type="button" class="side-btn ghost" id="btn-logout">Sair</button>
+    </aside>
+    <div class="side-main">
+      <section class="host-section" id="sec-list">
+        <div class="section-head">
+          <h1>Meus eventos</h1>
+          <button type="button" class="btn-primary btn-sm" id="btn-new-event">+ Novo</button>
         </div>
-        <label>Local no mapa (toca para marcar)</label>
-        <div id="pin-map" class="pin-map"></div>
-        <div class="row-2">
-          <div>
-            <label>Lat</label>
-            <input name="lat" id="ev-lat" type="number" step="any" required />
-          </div>
-          <div>
-            <label>Lng</label>
-            <input name="lng" id="ev-lng" type="number" step="any" required />
-          </div>
+        <div id="events-list" class="events-list">
+          <p class="muted" id="events-empty">A carregar…</p>
         </div>
-        <label>Bairro / zona</label>
-        <input name="neighborhood" id="ev-neighborhood" />
-        <label>Venue (opcional)</label>
-        <input name="venue" id="ev-venue" />
-        <label>Preço / bilhetes (texto)</label>
-        <input name="priceInfo" id="ev-price" placeholder="ex. desde 5.000 Kz" />
-        <label>Estado dos bilhetes</label>
-        <select name="ticketStatus" id="ev-ticket">
-          <option value="available">Disponível</option>
-          <option value="urgent">A esgotar / urgente</option>
-          <option value="sold_out">Esgotado</option>
-        </select>
-        <label class="check-row">
-          <input type="checkbox" name="lateEntry" id="ev-late" />
-          Aceita entrada depois de começar
-        </label>
-        <label>WhatsApp contacto (mapa)</label>
-        <input name="contactWhatsapp" id="ev-wa" type="tel" />
-        <label>Telefone contacto</label>
-        <input name="contactPhone" id="ev-phone" type="tel" />
-        <label>Flyer</label>
-        <div class="flyer-row">
-          <input type="file" id="ev-flyer-file" accept="image/*" />
-          <input type="hidden" name="flyerUrl" id="ev-flyer-url" />
-          <img id="ev-flyer-preview" class="flyer-preview hidden" alt="Flyer" />
+      </section>
+
+      <section class="host-section hidden" id="sec-form">
+        <div class="section-head">
+          <h1 id="form-title">Novo evento</h1>
+          <button type="button" class="btn-ghost btn-sm" id="btn-cancel-form">Cancelar</button>
         </div>
-        <p class="form-error hidden" id="form-error"></p>
-        <button type="submit" class="btn-primary" id="btn-save-event">Guardar evento</button>
-      </form>
-    </section>
+        <form id="form-event" class="event-form">
+          <input type="hidden" name="id" id="ev-id" />
+          <label>Título</label>
+          <input name="title" id="ev-title" required maxlength="120" />
+          <label>Categoria</label>
+          <select name="category" id="ev-category" required></select>
+          <label>Descrição</label>
+          <textarea name="description" id="ev-description" rows="3" maxlength="2000"></textarea>
+          <div class="row-2">
+            <div>
+              <label>Início</label>
+              <input type="datetime-local" name="startAt" id="ev-start" required />
+            </div>
+            <div>
+              <label>Fim</label>
+              <input type="datetime-local" name="endAt" id="ev-end" required />
+            </div>
+          </div>
+          <label>Local no mapa (toca para marcar)</label>
+          <div id="pin-map" class="pin-map"></div>
+          <div class="row-2">
+            <div>
+              <label>Lat</label>
+              <input name="lat" id="ev-lat" type="number" step="any" required />
+            </div>
+            <div>
+              <label>Lng</label>
+              <input name="lng" id="ev-lng" type="number" step="any" required />
+            </div>
+          </div>
+          <label>Bairro / zona</label>
+          <input name="neighborhood" id="ev-neighborhood" />
+          <label>Venue (opcional)</label>
+          <input name="venue" id="ev-venue" />
+          <label>Bilhetes / preços</label>
+          <div id="ticket-tiers" class="ticket-tiers"></div>
+          <button type="button" class="btn-ghost btn-sm" id="btn-add-tier">+ Adicionar preço</button>
+          <p class="field-hint">Só números no valor. A unidade é sempre Kz.</p>
+          <label>Estado dos bilhetes</label>
+          <select name="ticketStatus" id="ev-ticket">
+            <option value="available">Disponível</option>
+            <option value="urgent">A esgotar / urgente</option>
+            <option value="sold_out">Esgotado</option>
+          </select>
+          <label class="check-row">
+            <input type="checkbox" name="lateEntry" id="ev-late" />
+            Aceita entrada depois de começar
+          </label>
+          <label>WhatsApp contacto (mapa)</label>
+          <input name="contactWhatsapp" id="ev-wa" type="tel" />
+          <label>Telefone contacto</label>
+          <input name="contactPhone" id="ev-phone" type="tel" />
+          <label>Flyer</label>
+          <div class="flyer-row">
+            <input type="file" id="ev-flyer-file" accept="image/*" />
+            <input type="hidden" name="flyerUrl" id="ev-flyer-url" />
+            <img id="ev-flyer-preview" class="flyer-preview hidden" alt="Flyer" />
+          </div>
+          <p class="form-error hidden" id="form-error"></p>
+          <button type="submit" class="btn-primary" id="btn-save-event">Guardar evento</button>
+        </form>
+      </section>
 
-    <!-- RSVPs for one event -->
-    <section class="host-section hidden" id="sec-rsvps">
-      <div class="section-head">
-        <h1 id="rsvps-title">Presenças</h1>
-        <button type="button" class="btn-ghost btn-sm" id="btn-back-list">← Eventos</button>
-      </div>
-      <div id="rsvps-list" class="rsvps-list"></div>
-    </section>
+      <section class="host-section hidden" id="sec-rsvps">
+        <div class="section-head">
+          <h1 id="rsvps-title">Presenças</h1>
+          <button type="button" class="btn-ghost btn-sm" id="btn-back-list">← Eventos</button>
+        </div>
+        <div id="rsvps-list" class="rsvps-list"></div>
+      </section>
 
-    <!-- Profile -->
-    <section class="host-section hidden" id="sec-profile">
-      <div class="section-head"><h1>Perfil</h1></div>
-      <form id="form-profile" class="event-form">
-        <label>Nome</label>
-        <input name="name" id="pf-name" required />
-        <label>Email</label>
-        <input name="email" id="pf-email" type="email" />
-        <label>WhatsApp</label>
-        <input name="whatsapp" id="pf-wa" type="tel" />
-        <label>Telefone</label>
-        <input name="phone" id="pf-phone" type="tel" />
-        <button type="submit" class="btn-primary">Guardar perfil</button>
-      </form>
-      <p class="muted small" id="pf-username"></p>
-    </section>
-  </main>
+      <section class="host-section hidden" id="sec-profile">
+        <div class="section-head"><h1>Perfil</h1></div>
+        <form id="form-profile" class="event-form">
+          <label>Nome</label>
+          <input name="name" id="pf-name" required />
+          <label>Email</label>
+          <input name="email" id="pf-email" type="email" required />
+          <label>WhatsApp</label>
+          <input name="whatsapp" id="pf-wa" type="tel" />
+          <label>Telefone</label>
+          <input name="phone" id="pf-phone" type="tel" required />
+          <button type="submit" class="btn-primary">Guardar perfil</button>
+        </form>
+        <p class="muted small" id="pf-username"></p>
+        <form id="form-change-pw" class="event-form" style="margin-top:1.5rem">
+          <h2 class="auth-sub">Alterar password</h2>
+          <label>Password actual</label>
+          <div class="pw-row">
+            <input type="password" id="pf-cur-pw" required autocomplete="current-password" />
+            <button type="button" class="pw-toggle" data-target="pf-cur-pw" aria-label="Mostrar">
+              <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+            </button>
+          </div>
+          <label>Nova password</label>
+          <div class="pw-row">
+            <input type="password" id="pf-new-pw" required minlength="6" autocomplete="new-password" />
+            <button type="button" class="pw-toggle" data-target="pf-new-pw" aria-label="Mostrar">
+              <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+            </button>
+          </div>
+          <button type="submit" class="btn-primary">Alterar password</button>
+        </form>
+      </section>
+    </div>
+  </div>
 
   <div class="toast hidden" id="toast" role="status"></div>
-
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="js/shared.js"></script>

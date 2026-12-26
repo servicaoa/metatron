@@ -7,13 +7,16 @@
  *   GET  /health
  *   GET  /catalog
  *   POST /auth/register | /auth/login | /auth/logout
+ *   POST /auth/forgot | /auth/set-password | /auth/change-password
  *   GET|PATCH /host/me
  *   GET|POST /host/events
  *   GET|PATCH|DELETE /host/events/:id
  *   GET  /host/events/:id/rsvps
  *   POST /rsvp
  *   POST /report
+ *   POST /ads/request
  *   GET  /admin/hosts | /admin/events | /admin/reports | /admin/promo
+ *   GET  /admin/password-resets | /admin/ads
  *   POST /admin/moderate | /admin/promo | /admin/republish
  *   POST /upload/sign
  *
@@ -72,6 +75,19 @@ export default {
       }
       if (path === "/auth/logout" && method === "POST") {
         return await handleLogout(request, env);
+      }
+      if (path === "/auth/forgot" && method === "POST") {
+        return await handleForgotPassword(request, env);
+      }
+      if (path === "/auth/set-password" && method === "POST") {
+        return await handleSetPassword(request, env);
+      }
+      if (path === "/auth/change-password" && method === "POST") {
+        return await handleChangePassword(request, env);
+      }
+
+      if (path === "/ads/request" && method === "POST") {
+        return await handleAdRequest(request, env);
       }
 
       if (path === "/host/me" && method === "GET") {
@@ -193,6 +209,11 @@ function normalizeEmail(raw) {
 }
 
 function isValidEmail(e) {
+  if (!e) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+}
+
+function isValidEmailOptional(e) {
   if (!e) return true;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 }
@@ -373,15 +394,18 @@ async function handleRegister(request, env) {
   const email = normalizeEmail(body.email);
   const password = String(body.password || "");
   const name = String(body.name || "").trim();
+  const phone = normalizePhone(body.phone);
+  const whatsapp = normalizePhone(body.whatsapp) || null;
 
   if (!isValidUsername(username)) return json({ error: "invalid_username" }, 400);
   if (!isValidEmail(email)) return json({ error: "invalid_email" }, 400);
+  if (!phone) return json({ error: "invalid_phone" }, 400);
   if (password.length < 6) return json({ error: "password_too_short" }, 400);
   if (!name || name.length < 2) return json({ error: "invalid_name" }, 400);
 
   const existing = await db
-    .prepare("SELECT id FROM hosts WHERE username = ? OR (? != '' AND email = ?)")
-    .bind(username, email, email)
+    .prepare("SELECT id FROM hosts WHERE username = ? OR email = ?")
+    .bind(username, email)
     .first();
   if (existing) return json({ error: "username_or_email_taken" }, 409);
 
@@ -395,18 +419,7 @@ async function handleRegister(request, env) {
       `INSERT INTO hosts (id, username, email, password_hash, password_salt, name, whatsapp, phone, status, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`
     )
-    .bind(
-      id,
-      username,
-      email || null,
-      hash,
-      salt,
-      name,
-      normalizePhone(body.whatsapp) || null,
-      normalizePhone(body.phone) || null,
-      ts,
-      ts
-    )
+    .bind(id, username, email, hash, salt, name, whatsapp, phone, ts, ts)
     .run();
 
   const token = randomToken();
@@ -439,6 +452,10 @@ async function handleLogin(request, env) {
   if (!host) return json({ error: "invalid_credentials" }, 401);
   if (host.status === "banned") return json({ error: "banned" }, 403);
 
+  if (host.must_reset) {
+    return json({ error: "must_reset_password", mustReset: true, username: host.username }, 403);
+  }
+
   const hash = await hashPassword(password, host.password_salt);
   if (hash !== host.password_hash) return json({ error: "invalid_credentials" }, 401);
 
@@ -456,8 +473,140 @@ async function handleLogin(request, env) {
       email: host.email,
       name: host.name,
       status: host.status,
+      phone: host.phone,
+      whatsapp: host.whatsapp,
     },
   });
+}
+
+async function handleForgotPassword(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const username = normalizeUsername(body.username);
+  const email = normalizeEmail(body.email);
+  const phone = normalizePhone(body.phone);
+
+  if (!username || !isValidUsername(username)) return json({ error: "invalid_username" }, 400);
+  if (!email && !phone) return json({ error: "contact_required" }, 400);
+
+  const host = await db.prepare("SELECT id, username, email, phone FROM hosts WHERE username = ?").bind(username).first();
+  if (!host) {
+    // Do not leak existence — still accept
+    return json({ ok: true });
+  }
+
+  const id = randomId("pr");
+  await db
+    .prepare(
+      `INSERT INTO password_reset_requests (id, username, email, phone, status, created_at)
+       VALUES (?, ?, ?, ?, 'open', ?)`
+    )
+    .bind(id, username, email || host.email || null, phone || host.phone || null, nowIso())
+    .run();
+
+  return json({ ok: true });
+}
+
+async function handleSetPassword(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const username = normalizeUsername(body.username);
+  const password = String(body.password || "");
+  const email = normalizeEmail(body.email);
+  const phone = normalizePhone(body.phone);
+
+  if (!isValidUsername(username)) return json({ error: "invalid_username" }, 400);
+  if (password.length < 6) return json({ error: "password_too_short" }, 400);
+
+  const host = await db.prepare("SELECT * FROM hosts WHERE username = ?").bind(username).first();
+  if (!host) return json({ error: "invalid_credentials" }, 401);
+  if (!host.must_reset) return json({ error: "reset_not_allowed" }, 403);
+
+  // Proof of contact: email or phone must match
+  const emailOk = email && host.email && email === normalizeEmail(host.email);
+  const phoneOk = phone && host.phone && phone === normalizePhone(host.phone);
+  if (!emailOk && !phoneOk) return json({ error: "contact_mismatch" }, 403);
+
+  const salt = saltFromBytes();
+  const hash = await hashPassword(password, salt);
+  await db
+    .prepare(
+      `UPDATE hosts SET password_hash = ?, password_salt = ?, must_reset = 0, updated_at = ? WHERE id = ?`
+    )
+    .bind(hash, salt, nowIso(), host.id)
+    .run();
+
+  await db
+    .prepare(
+      `UPDATE password_reset_requests SET status = 'closed', resolved_at = ? WHERE username = ? AND status = 'cleared'`
+    )
+    .bind(nowIso(), username)
+    .run();
+
+  const token = randomToken();
+  await db
+    .prepare("INSERT INTO sessions (token, host_id, exp) VALUES (?, ?, ?)")
+    .bind(token, host.id, Date.now() + SESSION_MS)
+    .run();
+
+  return json({
+    token,
+    host: {
+      id: host.id,
+      username: host.username,
+      email: host.email,
+      name: host.name,
+      status: host.status,
+    },
+  });
+}
+
+async function handleChangePassword(request, env) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const current = String(body.currentPassword || "");
+  const next = String(body.newPassword || "");
+  if (next.length < 6) return json({ error: "password_too_short" }, 400);
+
+  const row = await db.prepare("SELECT password_hash, password_salt FROM hosts WHERE id = ?").bind(host.id).first();
+  if (!row) return json({ error: "not_found" }, 404);
+  const curHash = await hashPassword(current, row.password_salt);
+  if (curHash !== row.password_hash) return json({ error: "invalid_credentials" }, 401);
+
+  const salt = saltFromBytes();
+  const hash = await hashPassword(next, salt);
+  await db
+    .prepare(`UPDATE hosts SET password_hash = ?, password_salt = ?, must_reset = 0, updated_at = ? WHERE id = ?`)
+    .bind(hash, salt, nowIso(), host.id)
+    .run();
+
+  return json({ ok: true });
+}
+
+async function handleAdRequest(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const name = String(body.contactName || body.name || "").trim();
+  const phone = normalizePhone(body.whatsapp || body.phone);
+  if (!name || name.length < 2) return json({ error: "invalid_name" }, 400);
+  if (!phone) return json({ error: "invalid_phone" }, 400);
+
+  const id = randomId("ad");
+  await db
+    .prepare(`INSERT INTO ad_requests (id, payload, status, created_at) VALUES (?, ?, 'open', ?)`)
+    .bind(id, JSON.stringify(body), nowIso())
+    .run();
+
+  return json({ ok: true, id }, 201);
 }
 
 async function handleLogout(request, env) {
@@ -495,7 +644,7 @@ async function handleHostMePatch(request, env) {
   const phone = body.phone != null ? normalizePhone(body.phone) || null : host.phone;
 
   if (!name || name.length < 2) return json({ error: "invalid_name" }, 400);
-  if (!isValidEmail(email || "")) return json({ error: "invalid_email" }, 400);
+  if (email && !isValidEmailOptional(email)) return json({ error: "invalid_email" }, 400);
 
   await db
     .prepare(`UPDATE hosts SET name = ?, email = ?, whatsapp = ?, phone = ?, updated_at = ? WHERE id = ?`)
@@ -903,12 +1052,77 @@ async function handleAdmin(request, env, path, method, url) {
         .run();
       return json({ ok: true });
     }
+    if (action === "clear_password" && body.username) {
+      const username = normalizeUsername(body.username);
+      const host = await db.prepare("SELECT id FROM hosts WHERE username = ?").bind(username).first();
+      if (!host) return json({ error: "host_not_found" }, 404);
+      // Invalidate password; host must use set-password with contact proof
+      await db
+        .prepare(
+          `UPDATE hosts SET password_hash = '', password_salt = '', must_reset = 1, updated_at = ? WHERE id = ?`
+        )
+        .bind(nowIso(), host.id)
+        .run();
+      await db.prepare("DELETE FROM sessions WHERE host_id = ?").bind(host.id).run();
+      if (body.requestId) {
+        await db
+          .prepare(`UPDATE password_reset_requests SET status = 'cleared', resolved_at = ? WHERE id = ?`)
+          .bind(nowIso(), body.requestId)
+          .run();
+      } else {
+        await db
+          .prepare(
+            `UPDATE password_reset_requests SET status = 'cleared', resolved_at = ? WHERE username = ? AND status = 'open'`
+          )
+          .bind(nowIso(), username)
+          .run();
+      }
+      return json({ ok: true });
+    }
+    if (action === "close_reset" && body.requestId) {
+      await db
+        .prepare(`UPDATE password_reset_requests SET status = 'closed', resolved_at = ? WHERE id = ?`)
+        .bind(nowIso(), body.requestId)
+        .run();
+      return json({ ok: true });
+    }
+    if (action === "ad_status" && body.requestId && body.status) {
+      const st = String(body.status);
+      if (!["open", "contacted", "closed"].includes(st)) return json({ error: "invalid_status" }, 400);
+      await db
+        .prepare(`UPDATE ad_requests SET status = ?, resolved_at = ? WHERE id = ?`)
+        .bind(st, st === "open" ? null : nowIso(), body.requestId)
+        .run();
+      return json({ ok: true });
+    }
     return json({ error: "unknown_action" }, 400);
   }
 
   if (path === "/admin/republish" && method === "POST") {
     const payload = await rebuildCatalog(env);
     return json({ ok: true, count: payload.events.length, updatedAt: payload.updatedAt });
+  }
+
+  if (path === "/admin/password-resets" && method === "GET") {
+    const rows = await db
+      .prepare("SELECT * FROM password_reset_requests ORDER BY created_at DESC LIMIT 100")
+      .all();
+    return json({ requests: rows.results || [] });
+  }
+
+  if (path === "/admin/ads" && method === "GET") {
+    const rows = await db.prepare("SELECT * FROM ad_requests ORDER BY created_at DESC LIMIT 100").all();
+    return json({
+      requests: (rows.results || []).map((r) => {
+        let payload = {};
+        try {
+          payload = JSON.parse(r.payload || "{}");
+        } catch {
+          /* ignore */
+        }
+        return { id: r.id, status: r.status, createdAt: r.created_at, resolvedAt: r.resolved_at, ...payload };
+      }),
+    });
   }
 
   return json({ error: "not_found" }, 404);

@@ -87,14 +87,20 @@
     if (me) $("host-label").textContent = me.name || me.username || "Organizador";
   }
 
+  function hideAuthForms() {
+    ["form-login", "form-register", "form-forgot", "form-set-password"].forEach((id) => {
+      $(id)?.classList.add("hidden");
+    });
+  }
+
   function bindAuth() {
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
         const which = tab.dataset.tab;
-        $("form-login").classList.toggle("hidden", which !== "login");
-        $("form-register").classList.toggle("hidden", which !== "register");
+        hideAuthForms();
+        $(which === "login" ? "form-login" : "form-register")?.classList.remove("hidden");
         $("auth-error").classList.add("hidden");
       });
     });
@@ -105,6 +111,10 @@
         if (!input) return;
         input.type = input.type === "password" ? "text" : "password";
       });
+    });
+
+    $("reg-username")?.addEventListener("input", (e) => {
+      e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "");
     });
 
     $("form-login")?.addEventListener("submit", async (e) => {
@@ -118,13 +128,78 @@
       const fd = new FormData(e.target);
       await doRegister({
         name: String(fd.get("name") || "").trim(),
-        username: String(fd.get("username") || "").trim(),
+        username: String(fd.get("username") || "").trim().toLowerCase(),
         email: String(fd.get("email") || "").trim(),
         password: String(fd.get("password") || ""),
         whatsapp: String(fd.get("whatsapp") || ""),
         phone: String(fd.get("phone") || ""),
         remember: fd.get("remember") === "on",
       });
+    });
+
+    $("btn-show-forgot")?.addEventListener("click", () => {
+      hideAuthForms();
+      $("form-forgot")?.classList.remove("hidden");
+      $("auth-error").classList.add("hidden");
+    });
+    $("btn-back-login")?.addEventListener("click", () => {
+      hideAuthForms();
+      $("form-login")?.classList.remove("hidden");
+    });
+    $("btn-back-login-2")?.addEventListener("click", () => {
+      hideAuthForms();
+      $("form-login")?.classList.remove("hidden");
+    });
+
+    $("form-forgot")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await api("/auth/forgot", {
+          method: "POST",
+          token: false,
+          body: {
+            username: String(fd.get("username") || "").trim().toLowerCase(),
+            email: String(fd.get("email") || "").trim(),
+            phone: String(fd.get("phone") || "").trim(),
+          },
+        });
+        authError("");
+        toast("Pedido enviado. O admin vai contactar-te.");
+        hideAuthForms();
+        $("form-login")?.classList.remove("hidden");
+      } catch (err) {
+        if (err.message === "contact_required") authError("Indica email ou telefone.");
+        else authError("Não foi possível enviar o pedido.");
+      }
+    });
+
+    $("form-set-password")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const data = await api("/auth/set-password", {
+          method: "POST",
+          token: false,
+          body: {
+            username: String(fd.get("username") || "").trim().toLowerCase(),
+            email: String(fd.get("email") || "").trim(),
+            phone: String(fd.get("phone") || "").trim(),
+            password: String(fd.get("password") || ""),
+          },
+        });
+        token = data.token;
+        writeToken(token, true);
+        me = data.host;
+        showApp();
+        showSection("list");
+        loadEvents();
+        toast("Password actualizada");
+      } catch (err) {
+        if (err.message === "contact_mismatch") authError("Email/telefone não coincidem com a conta.");
+        else if (err.message === "reset_not_allowed") authError("Ainda não podes definir password — espera o admin limpar.");
+        else authError("Não foi possível guardar a password.");
+      }
     });
   }
 
@@ -152,7 +227,12 @@
     } catch (err) {
       if (err.message === "api_offline") authError("API ainda não está ligada (deploy do Worker em falta).");
       else if (err.message === "banned") authError("Conta bloqueada.");
-      else authError("Credenciais inválidas.");
+      else if (err.message === "must_reset_password") {
+        hideAuthForms();
+        $("form-set-password")?.classList.remove("hidden");
+        if (err.data && err.data.username) $("set-username").value = err.data.username;
+        authError("Password foi limpa pelo admin. Define uma nova.");
+      } else authError("Credenciais inválidas.");
     }
   }
 
@@ -174,6 +254,8 @@
       if (err.message === "api_offline") authError("API ainda não está ligada (deploy do Worker em falta).");
       else if (err.message === "username_or_email_taken") authError("Username ou email já existe.");
       else if (err.message === "invalid_username") authError("Username inválido (3–24: a-z, 0-9, _).");
+      else if (err.message === "invalid_email") authError("Email obrigatório e válido.");
+      else if (err.message === "invalid_phone") authError("Telefone obrigatório.");
       else authError("Não foi possível criar a conta.");
     }
   }
@@ -193,7 +275,7 @@
 
   // ─── app chrome ──────────────────────────────────────────
   function bindApp() {
-    document.querySelectorAll(".host-nav-btn[data-view]").forEach((btn) => {
+    document.querySelectorAll(".side-btn[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.dataset.view === "form") startNewEvent();
         else showSection(btn.dataset.view);
@@ -214,20 +296,84 @@
     $("btn-back-list")?.addEventListener("click", () => showSection("list"));
     $("form-event")?.addEventListener("submit", saveEvent);
     $("form-profile")?.addEventListener("submit", saveProfile);
+    $("form-change-pw")?.addEventListener("submit", changePassword);
     $("ev-flyer-file")?.addEventListener("change", onFlyerPicked);
+    $("btn-add-tier")?.addEventListener("click", () => addTicketTier());
   }
 
   function showSection(name) {
     ["list", "form", "rsvps", "profile"].forEach((n) => {
       $("sec-" + n)?.classList.toggle("hidden", n !== name);
     });
-    document.querySelectorAll(".host-nav-btn[data-view]").forEach((btn) => {
+    document.querySelectorAll(".side-btn[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === name || (name === "form" && btn.dataset.view === "form"));
     });
     if (name === "form") {
       setTimeout(initPinMap, 50);
     }
     if (name === "profile") fillProfile();
+  }
+
+  function addTicketTier(label, amount) {
+    const root = $("ticket-tiers");
+    if (!root) return;
+    if (root.children.length >= 10) {
+      toast("Máximo 10 preços");
+      return;
+    }
+    const row = document.createElement("div");
+    row.className = "tier-row";
+    row.innerHTML = `
+      <input type="text" class="tier-label" placeholder="Ex. Pista / VIP" value="${escapeAttr(label || "")}" maxlength="40" />
+      <div class="tier-amount-wrap">
+        <input type="text" inputmode="numeric" class="tier-amount" placeholder="50000" value="${escapeAttr(amount != null ? String(amount) : "")}" />
+        <span class="tier-unit">Kz</span>
+      </div>
+      <button type="button" class="tier-remove" aria-label="Remover">×</button>
+    `;
+    const amountInput = row.querySelector(".tier-amount");
+    amountInput.addEventListener("input", () => {
+      amountInput.value = amountInput.value.replace(/[^\d]/g, "");
+    });
+    row.querySelector(".tier-remove").addEventListener("click", () => row.remove());
+    root.appendChild(row);
+  }
+
+  function collectTicketTiers() {
+    const rows = document.querySelectorAll("#ticket-tiers .tier-row");
+    const tiers = [];
+    rows.forEach((row) => {
+      const label = (row.querySelector(".tier-label")?.value || "").trim() || "Bilhete";
+      const amount = (row.querySelector(".tier-amount")?.value || "").replace(/\D/g, "");
+      if (amount) tiers.push({ label, amount: Number(amount) });
+    });
+    return tiers;
+  }
+
+  function loadTicketTiers(raw) {
+    const root = $("ticket-tiers");
+    if (!root) return;
+    root.innerHTML = "";
+    let tiers = [];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) tiers = parsed;
+      } catch {
+        const digits = String(raw).replace(/\D/g, "");
+        if (digits) tiers = [{ label: "Bilhete", amount: Number(digits) }];
+        else if (String(raw).trim()) tiers = [{ label: String(raw).trim(), amount: 0 }];
+      }
+    }
+    if (!tiers.length) addTicketTier("Geral", "");
+    else tiers.forEach((t) => addTicketTier(t.label, t.amount));
+  }
+
+  function escapeAttr(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;");
   }
 
   function fillCategories() {
@@ -351,6 +497,7 @@
     $("ev-flyer-url").value = "";
     $("ev-flyer-preview").classList.add("hidden");
     $("form-error").classList.add("hidden");
+    loadTicketTiers(null);
     // default times: tonight 20:00–02:00
     const start = new Date();
     start.setHours(20, 0, 0, 0);
@@ -376,7 +523,7 @@
     $("ev-lng").value = ev.lng;
     $("ev-neighborhood").value = ev.neighborhood || "";
     $("ev-venue").value = ev.venue || "";
-    $("ev-price").value = ev.priceInfo || "";
+    loadTicketTiers(ev.priceInfo || "");
     $("ev-ticket").value = ev.ticketStatus || "available";
     $("ev-late").checked = Boolean(ev.lateEntry);
     $("ev-wa").value = ev.contactWhatsapp || "";
@@ -436,7 +583,7 @@
       lng: parseFloat($("ev-lng").value),
       neighborhood: $("ev-neighborhood").value.trim(),
       venue: $("ev-venue").value.trim(),
-      priceInfo: $("ev-price").value.trim(),
+      priceInfo: JSON.stringify(collectTicketTiers()),
       ticketStatus: $("ev-ticket").value,
       lateEntry: $("ev-late").checked,
       contactWhatsapp: $("ev-wa").value.trim(),
@@ -506,6 +653,25 @@
     $("pf-wa").value = me.whatsapp || "";
     $("pf-phone").value = me.phone || "";
     $("pf-username").textContent = "Username: " + (me.username || "");
+  }
+
+  async function changePassword(e) {
+    e.preventDefault();
+    try {
+      await api("/auth/change-password", {
+        method: "POST",
+        body: {
+          currentPassword: $("pf-cur-pw").value,
+          newPassword: $("pf-new-pw").value,
+        },
+      });
+      $("pf-cur-pw").value = "";
+      $("pf-new-pw").value = "";
+      toast("Password alterada");
+    } catch (err) {
+      if (err.message === "invalid_credentials") toast("Password actual incorrecta");
+      else toast("Não foi possível alterar a password");
+    }
   }
 
   async function saveProfile(e) {

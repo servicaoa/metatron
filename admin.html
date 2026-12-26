@@ -17,57 +17,72 @@
     <div class="top-meta">Admin</div>
   </header>
 
-  <main class="host-shell" id="view-lock">
-    <div class="host-card">
-      <h1 style="margin-top:0;font-size:1.2rem">Acesso admin</h1>
+  <main class="host-shell host-auth-shell" id="view-lock">
+    <div class="host-card admin-login-card">
+      <h1 class="auth-sub">Acesso admin</h1>
       <p class="muted small">A password deve coincidir com o secret <code>ADMIN_PASSWORD</code> do Worker. Nunca commits a password real.</p>
       <label>Password admin</label>
-      <input type="password" id="admin-password" autocomplete="current-password" />
+      <div class="pw-row">
+        <input type="password" id="admin-password" autocomplete="current-password" />
+        <button type="button" class="pw-toggle" data-target="admin-password" aria-label="Mostrar password">
+          <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 5c-7 0-10 7-10 7s3 7 10 7 10-7 10-7-3-7-10-7zm0 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+        </button>
+      </div>
       <button type="button" class="btn-primary" id="btn-unlock" style="margin-top:0.75rem">Entrar</button>
       <p class="form-error hidden" id="lock-error"></p>
       <p class="muted small"><a href="index.html">← Mapa</a></p>
     </div>
   </main>
 
-  <main class="host-shell hidden" id="view-admin">
-    <nav class="host-nav">
-      <button type="button" class="host-nav-btn active" data-tab="hosts">Organizadores</button>
-      <button type="button" class="host-nav-btn" data-tab="events">Eventos</button>
-      <button type="button" class="host-nav-btn" data-tab="reports">Reports</button>
-      <button type="button" class="host-nav-btn" data-tab="promo">Promo</button>
-      <button type="button" class="host-nav-btn" id="btn-republish">Republicar</button>
-      <button type="button" class="host-nav-btn ghost" id="btn-lock">Sair</button>
-    </nav>
-
-    <section class="admin-sec" id="tab-hosts">
-      <div class="section-head"><h1>Organizadores</h1><button type="button" class="btn-ghost btn-sm" id="refresh-hosts">Atualizar</button></div>
-      <div id="hosts-table" class="admin-list"></div>
-    </section>
-
-    <section class="admin-sec hidden" id="tab-events">
-      <div class="section-head"><h1>Eventos</h1><button type="button" class="btn-ghost btn-sm" id="refresh-events">Atualizar</button></div>
-      <div id="events-table" class="admin-list"></div>
-    </section>
-
-    <section class="admin-sec hidden" id="tab-reports">
-      <div class="section-head"><h1>Reports</h1><button type="button" class="btn-ghost btn-sm" id="refresh-reports">Atualizar</button></div>
-      <div id="reports-table" class="admin-list"></div>
-    </section>
-
-    <section class="admin-sec hidden" id="tab-promo">
-      <div class="section-head"><h1>Promo pagos</h1></div>
-      <form id="form-promo" class="event-form host-card" style="margin-bottom:1rem">
-        <label>Event ID</label>
-        <input name="eventId" id="promo-event-id" required placeholder="e…" />
-        <label>Prioridade (maior = primeiro)</label>
-        <input name="priority" id="promo-priority" type="number" value="0" />
-        <label>Termina em (opcional, ISO ou datetime-local)</label>
-        <input name="endsAt" id="promo-ends" type="datetime-local" />
-        <button type="submit" class="btn-primary">Adicionar slot</button>
-      </form>
-      <div id="promo-table" class="admin-list"></div>
-    </section>
-  </main>
+  <div class="host-layout hidden" id="view-admin">
+    <aside class="side-nav">
+      <div class="side-brand">Admin</div>
+      <button type="button" class="side-btn active" data-tab="hosts">Organizadores</button>
+      <button type="button" class="side-btn" data-tab="events">Eventos</button>
+      <button type="button" class="side-btn" data-tab="reports">Reports</button>
+      <button type="button" class="side-btn" data-tab="promo">Promo</button>
+      <button type="button" class="side-btn" data-tab="resets">Password</button>
+      <button type="button" class="side-btn" data-tab="ads">Anúncios</button>
+      <button type="button" class="side-btn" id="btn-republish">Republicar</button>
+      <button type="button" class="side-btn ghost" id="btn-lock">Sair</button>
+    </aside>
+    <div class="side-main">
+      <section class="admin-sec" id="tab-hosts">
+        <div class="section-head"><h1>Organizadores</h1><button type="button" class="btn-ghost btn-sm" id="refresh-hosts">Atualizar</button></div>
+        <div id="hosts-table" class="admin-list"></div>
+      </section>
+      <section class="admin-sec hidden" id="tab-events">
+        <div class="section-head"><h1>Eventos</h1><button type="button" class="btn-ghost btn-sm" id="refresh-events">Atualizar</button></div>
+        <div id="events-table" class="admin-list"></div>
+      </section>
+      <section class="admin-sec hidden" id="tab-reports">
+        <div class="section-head"><h1>Reports</h1><button type="button" class="btn-ghost btn-sm" id="refresh-reports">Atualizar</button></div>
+        <div id="reports-table" class="admin-list"></div>
+      </section>
+      <section class="admin-sec hidden" id="tab-promo">
+        <div class="section-head"><h1>Promo pagos</h1></div>
+        <form id="form-promo" class="event-form host-card" style="margin-bottom:1rem">
+          <label>Event ID</label>
+          <input name="eventId" id="promo-event-id" required placeholder="e…" />
+          <label>Prioridade (maior = primeiro)</label>
+          <input name="priority" id="promo-priority" type="number" value="0" />
+          <label>Termina em (opcional)</label>
+          <input name="endsAt" id="promo-ends" type="datetime-local" />
+          <button type="submit" class="btn-primary">Adicionar slot</button>
+        </form>
+        <div id="promo-table" class="admin-list"></div>
+      </section>
+      <section class="admin-sec hidden" id="tab-resets">
+        <div class="section-head"><h1>Pedidos de password</h1><button type="button" class="btn-ghost btn-sm" id="refresh-resets">Atualizar</button></div>
+        <p class="muted small">Limpar password → contacta o host (email/telefone) → ele define nova password em host.html.</p>
+        <div id="resets-table" class="admin-list"></div>
+      </section>
+      <section class="admin-sec hidden" id="tab-ads">
+        <div class="section-head"><h1>Pedidos de anúncio</h1><button type="button" class="btn-ghost btn-sm" id="refresh-ads">Atualizar</button></div>
+        <div id="ads-table" class="admin-list"></div>
+      </section>
+    </div>
+  </div>
 
   <div class="toast hidden" id="toast" role="status"></div>
   <script src="js/shared.js"></script>

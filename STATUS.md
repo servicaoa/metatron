@@ -1,7 +1,7 @@
 # Metatron — STATUS
 
-**Updated:** 2026-12-26  
-**Phase:** 5 complete · Worker live → finish secrets + remote D1 migration + Pages + smoke tests
+**Updated:** 2026-12-26
+**Phase:** UI polish + auth/ads/password-reset · deploy migration 0002 + redeploy Worker + Pages
 
 > **Free-tier rule:** This file is the single source of truth for the next AI. Update it in the same change as any work. Sessions can end without warning.
 
@@ -19,8 +19,16 @@ PWA ready: service worker (network-first HTML, never cache API), manifest icons,
   - [x] Drawer “Instalar app” wired (drawer only)
   - [x] apple-touch-icon + favicon PNG
 
+## Done (this pass)
+- [x] Free-tier continuity docs
+- [x] Map: legend labels, thin OSM attribution, card above pin, compact flyer thumb, smaller secondary buttons, ANUNCIE bar
+- [x] `anunciar.html` (ad request → Worker → admin)
+- [x] Host: left sidebar, username rules, email+phone required, SVG password toggles, multi-price tiers (JSON in price_info), change password
+- [x] Admin: left sidebar, SVG eye on login, tabs Password + Anúncios
+- [x] Worker: register requires email/phone; `/auth/forgot`, `/auth/set-password`, `/auth/change-password`; `/ads/request`; admin password-resets + ads; migration `0002_resets_ads.sql`
+
 ## In progress
-- Nothing
+- Deploy migration 0002 remote + Worker redeploy + Pages publish
 
 ## Live endpoints
 - Worker: `https://metatron-api.antilopesao.workers.dev` (`/health` → hasDb:true)
@@ -57,3 +65,4 @@ grep -q "icon-192.png" /home/workdir/artifacts/metatron/manifest.json
 | 2026-12-26 | Phase 5: PWA (SW, manifest, install) |
 | 2026-12-26 | Logo refinement: transparent PNGs, electric wordmark, white mono, PWA icons regenerated |
 | 2026-12-26 | Docs: free-tier continuity rule (STATUS / HANDOFF / README / BLUEPRINT must stay current across AI chats) |
+| 2026-12-26 | UI polish: sidebars, map card, ANUNCIE, multi-price, password reset + anunciar page + migration 0002 |

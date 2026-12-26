@@ -4,8 +4,9 @@ Live map of what’s happening in Angola — parties, concerts, réveillon, and 
 
 **Map first.** Pins show events with colour-coded status. Tap → card → confirm presence. Hosts publish in minutes. Promo bar is paid.
 
-**Status:** Phase 5 complete (PWA). Worker live; D1 bound. Next: secrets + remote migration check + Pages + smoke tests.  
-**Planned live URL:** https://metatron.pages.dev
+**Status:** UI polish + password-reset + anunciar in code. Next: remote migration 0002 + Worker redeploy + Pages.  
+**Live URL:** https://metatronangola.pages.dev  
+**Worker:** https://metatron-api.antilopesao.workers.dev
 
 ## Documentation rule (standing order)
 
