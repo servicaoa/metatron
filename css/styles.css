@@ -648,17 +648,18 @@ a { color: var(--electric-2); }
 
 .anuncie-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.55rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.65rem 0.75rem;
   background: #0b1220;
   border-top: 1px solid rgba(255,255,255,0.06);
-  min-height: 52px;
+  min-height: 64px;
   width: 100%;
   box-sizing: border-box;
 }
 .anuncie-tag {
   flex-shrink: 0;
+  align-self: center;
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -673,14 +674,11 @@ a { color: var(--electric-2); }
   margin: 0;
   font-size: 0.78rem;
   color: var(--muted);
-  line-height: 1.3;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  line-height: 1.35;
 }
 .anuncie-cta {
   flex-shrink: 0;
+  align-self: center;
   background: #3b82f6;
   color: #fff;
   text-decoration: none;
