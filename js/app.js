@@ -16,42 +16,36 @@
       logo: "images/ads/buzios.jpg",
       text: "La Casa de Ferro — ginásio + natação (piscina aquecida) · Benfica / Kifica",
       href: "https://www.buzioshealthclub.com/",
-      cta: "Visitar",
       external: true,
     },
     {
       logo: "images/ads/achados.jpeg",
       text: "Achados AO — plataforma angolana de perdidos e achados",
       href: "https://achados.ao/",
-      cta: "Visitar",
       external: true,
     },
     {
       logo: "images/ads/wakanda.jpg",
       text: "Wakanda Training — CrossFit, Hyrox, musculação · Benfica, Luanda",
       href: "https://wakandatraining.com/",
-      cta: "Visitar",
       external: true,
     },
     {
       logo: "images/ads/workersdev.png",
       text: "Workers Dev — precisa de um website? Já estamos a criar o seu",
       href: "https://workersdevangola.pages.dev/",
-      cta: "Visitar",
       external: true,
     },
     {
       logo: null,
       text: "Organizador? Destaque o seu evento no mapa e ganhe mais visibilidade.",
       href: "anunciar.html",
-      cta: "Quero anunciar",
       external: false,
     },
     {
       logo: null,
       text: "Você tem um negócio? Coloque a sua marca aqui — lojas, serviços, entregas. Quem procura festas em Angola já está a ver este espaço.",
       href: "anunciar.html",
-      cta: "Quero anunciar",
       external: false,
     },
   ];
@@ -596,9 +590,9 @@
   function applyAnuncieSlide() {
     const slide = ANUNCIE_SLIDES[anuncieIndex % ANUNCIE_SLIDES.length];
     if (!slide) return;
+    const bar = document.getElementById("anuncie-bar");
     const msg = document.getElementById("anuncie-msg");
     const logo = document.getElementById("anuncie-logo");
-    const cta = document.getElementById("anuncie-cta");
     if (msg) msg.textContent = slide.text;
     if (logo) {
       if (slide.logo) {
@@ -610,15 +604,14 @@
         logo.classList.add("hidden");
       }
     }
-    if (cta) {
-      cta.href = slide.href;
-      cta.textContent = slide.cta;
+    if (bar) {
+      bar.href = slide.href;
       if (slide.external) {
-        cta.target = "_blank";
-        cta.rel = "noopener noreferrer";
+        bar.target = "_blank";
+        bar.rel = "noopener noreferrer";
       } else {
-        cta.removeAttribute("target");
-        cta.removeAttribute("rel");
+        bar.removeAttribute("target");
+        bar.removeAttribute("rel");
       }
     }
   }
