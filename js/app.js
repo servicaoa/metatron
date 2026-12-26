@@ -9,6 +9,11 @@
   const POLL_MS = 30000;
   const SAFETY_MS = 10000;
   const PROMO_ROTATE_MS = 12000;
+  const ANUNCIE_ROTATE_MS = 20000;
+  const ANUNCIE_MSGS = [
+    "Organizador? Destaque o seu evento no mapa e ganhe mais visibilidade.",
+    "Você tem um negócio? Coloque a sua marca aqui — lojas, serviços, entregas. Quem procura festas em Angola já está a ver este espaço.",
+  ];
 
   const ANGOLA_BOUNDS = [
     [-18.5, 11.0],
@@ -42,6 +47,8 @@
   let promoIndex = 0;
   let promoTimer = null;
   let safetyTimer = null;
+  let anuncieIndex = 0;
+  let anuncieTimer = null;
   let catalogLoadedOnce = false;
   let lastUpdatedAt = null;
 
@@ -534,18 +541,66 @@
     }
   }
 
-  // ─── promo / safety ──────────────────────────────────────
+  // ─── promo / safety / anuncie ─────────────────────────────
+  function isSafetyVisible() {
+    const s = document.getElementById("safety-banner");
+    return s && !s.classList.contains("hidden");
+  }
+
+  function isPromoVisible() {
+    const p = document.getElementById("promo-bar");
+    return p && !p.classList.contains("hidden");
+  }
+
+  function applyAnuncieMessage() {
+    const el = document.getElementById("anuncie-msg");
+    if (el) el.textContent = ANUNCIE_MSGS[anuncieIndex % ANUNCIE_MSGS.length];
+  }
+
+  function startAnuncieRotate() {
+    if (anuncieTimer) return;
+    anuncieTimer = setInterval(() => {
+      anuncieIndex = (anuncieIndex + 1) % ANUNCIE_MSGS.length;
+      applyAnuncieMessage();
+    }, ANUNCIE_ROTATE_MS);
+  }
+
+  function stopAnuncieRotate() {
+    if (anuncieTimer) {
+      clearInterval(anuncieTimer);
+      anuncieTimer = null;
+    }
+  }
+
+  function hideAnuncie() {
+    document.getElementById("anuncie-bar")?.classList.add("hidden");
+    stopAnuncieRotate();
+  }
+
+  /** Show anuncie only when safety is gone and no paid promo is up. */
+  function showAnuncieIfAllowed() {
+    if (isSafetyVisible() || isPromoVisible()) {
+      hideAnuncie();
+      return;
+    }
+    const bar = document.getElementById("anuncie-bar");
+    if (!bar) return;
+    applyAnuncieMessage();
+    bar.classList.remove("hidden");
+    startAnuncieRotate();
+    syncBottomInset();
+  }
+
   function updatePromo() {
     if (promoTimer) {
       clearInterval(promoTimer);
       promoTimer = null;
     }
     if (!promoSlots.length) {
-      // keep hidden until safety dismissed; then still hidden if no promo
       const bar = document.getElementById("promo-bar");
-      if (bar && document.getElementById("safety-banner")?.classList.contains("hidden")) {
-        bar.classList.add("hidden");
-      }
+      if (bar) bar.classList.add("hidden");
+      // safety gone + no promo → fall back to anuncie
+      if (!isSafetyVisible()) showAnuncieIfAllowed();
       return;
     }
     promoIndex = 0;
@@ -560,7 +615,7 @@
     const slot = promoSlots[promoIndex];
     const bar = document.getElementById("promo-bar");
     if (!slot || !bar) return;
-    if (!document.getElementById("safety-banner")?.classList.contains("hidden")) return;
+    if (isSafetyVisible()) return;
     document.getElementById("promo-title").textContent = slot.title || "Evento em destaque";
     document.getElementById("promo-sub").textContent = "Toque para ver no mapa";
     const thumb = document.getElementById("promo-thumb");
@@ -570,7 +625,10 @@
     } else {
       thumb.classList.add("hidden");
     }
+    // paid promo wins over anuncie
+    hideAnuncie();
     bar.classList.remove("hidden");
+    syncBottomInset();
   }
 
   function startSafetyTimer() {
@@ -583,12 +641,17 @@
       safetyTimer = null;
     }
     document.getElementById("safety-banner")?.classList.add("hidden");
-    if (promoSlots.length) showPromoSlot();
+    if (promoSlots.length) {
+      showPromoSlot();
+    } else {
+      showAnuncieIfAllowed();
+    }
     syncBottomInset();
   }
 
   function showSafety() {
     document.getElementById("promo-bar")?.classList.add("hidden");
+    hideAnuncie();
     const s = document.getElementById("safety-banner");
     s?.classList.remove("hidden");
     if (safetyTimer) clearTimeout(safetyTimer);

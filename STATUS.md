@@ -34,7 +34,13 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
 - `API_BASE` in `js/shared.js` points at the live Worker
 
 ## Next task
-No queued deploy or phase work. Product / polish backlog only — wait for explicit task (bug, UX fix, new feature, or content).
+No queued product work beyond the change below.
+
+**Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
+- Safety alone first (`#anuncie-bar` starts `hidden`)
+- After safety dismisses → anuncie; rotates every 20s organizer ↔ business copy
+- Anuncie hidden while paid `#promo-bar` is visible
+- Touched: `index.html`, `js/app.js`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
 
@@ -81,3 +87,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-26 | Fix map: bottom-slot layout, hide Leaflet attribution, SW cache v5-2, dynamic --bottom-h |
 | 2026-12-26 | **Docs correction:** deploy finish (migration 0002 + Worker + Pages) confirmed live; removed from “next” |
 | 2026-12-26 | Cloudinary: switch to authenticated upload (no `upload_preset`); docs + deploy-path note (artifacts ≠ GitHub) |
+| 2026-12-26 | Bottom slot: safety-only first; anuncie after dismiss; 20s rotate organizer↔business; anuncie hidden under paid promo |

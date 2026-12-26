@@ -29,7 +29,9 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 ## Current phase
 **Live / stable.** Deploy finish is done (migration 0002 applied remotely, Worker + Pages published, secrets in use). Catalog, host auth, admin, anunciar, password-reset, and PWA are live.
 
-**Next:** no queued ops work. Wait for an explicit product task (bug, polish, or feature). Do not re-run deploy steps unless something is broken.
+**Artifacts-only (not live until Pages publish):** bottom-slot UX — safety alone first; anuncie after dismiss; 20s rotate organizer ↔ business messages; anuncie hidden under paid promo. Files: `index.html`, `js/app.js`.
+
+**Next:** no other queued ops work. Wait for explicit product task. Do not re-run deploy steps unless something is broken.
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.
