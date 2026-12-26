@@ -26,9 +26,9 @@
   /** Worker origin — set real URL after first deploy */
   const API_BASE = "https://metatron-api.antilopesao.workers.dev";
 
+  /** Cloud name only — uploads use Worker-signed authenticated params (no upload_preset). */
   const CLOUDINARY = {
     cloudName: "wnsywpbl",
-    signedPreset: "metatron_signed",
   };
 
   function authHeaders(token) {

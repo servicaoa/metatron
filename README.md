@@ -4,7 +4,7 @@ Live map of what’s happening in Angola — parties, concerts, réveillon, and 
 
 **Map first.** Pins show events with colour-coded status. Tap → card → confirm presence. Hosts publish in minutes. Promo bar is paid.
 
-**Status:** UI polish + password-reset + anunciar in code. Next: remote migration 0002 + Worker redeploy + Pages.  
+**Status:** Live / stable on Cloudflare Pages + Worker + D1.  
 **Live URL:** https://metatronangola.pages.dev  
 **Worker:** https://metatron-api.antilopesao.workers.dev
 
@@ -19,7 +19,7 @@ Live map of what’s happening in Angola — parties, concerts, réveillon, and 
 - `BLUEPRINT.md` = architecture, schema, API, product rules
 - `README.md` = orientation
 
-Important = auth, map rules, colours, categories, API routes, host/admin flows, PWA, deploy, or any user-facing behaviour described in the docs. If the next AI would otherwise guess, document it now.
+Important = auth, map rules, colours, categories, API routes, host/admin flows, PWA, deploy, or any user-facing behaviour described in the docs. If the next AI would otherwise guess, document it now. **Do not leave completed deploy steps listed as “next.”**
 
 ## Quick start (when deployed)
 
@@ -28,6 +28,7 @@ Important = auth, map rules, colours, categories, API routes, host/admin flows, 
 | Public map | `/` or `/index.html` |
 | Host portal | `/host.html` |
 | Admin | `/admin.html` |
+| Anunciar | `/anunciar.html` |
 
 Full architecture, data model, API, colours, filters: **[BLUEPRINT.md](./BLUEPRINT.md)**.  
 Progress and exact next task: **[STATUS.md](./STATUS.md)**.  
@@ -49,7 +50,7 @@ New AI entry point: **[HANDOFF.md](./HANDOFF.md)**.
 - Cloudflare Pages (static site)
 - Cloudflare Worker (API)
 - Cloudflare D1 (source of truth)
-- Cloudinary (flyers, signed uploads — preset `metatron_signed`, cloud `wnsywpbl`)
+- Cloudinary (flyers, authenticated upload — cloud `wnsywpbl`, folder `metatron/flyers`; no client preset)
 - PWA (`sw.js`, `manifest.json`, install from drawer)
 
 ## Logos / icons
@@ -65,4 +66,4 @@ Sibling project at `../temgelo/`. Same architectural patterns (static + Worker +
 
 ## Current phase
 
-See **STATUS.md**. Phase 5 done → next is **deploy finish** (secrets, remote D1 check, Pages, smoke tests). Worker + `API_BASE` already live.
+See **STATUS.md**. App is **live / stable**. No pending deploy checklist. Next work is whatever product task is requested.

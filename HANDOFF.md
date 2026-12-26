@@ -27,25 +27,25 @@ Worker: `https://metatron-api.antilopesao.workers.dev`
 Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patterns only, never mix runtimes or D1 databases.
 
 ## Current phase
-**UI polish + auth/ads/password-reset shipped in code.**  
-**Next (ops):** apply remote migration `0002_resets_ads.sql`, redeploy Worker, publish Pages, smoke-test.
-- `npx wrangler d1 migrations apply metatron --remote` (from `worker/`)
-- `npx wrangler deploy` (Worker)
-- Republish Cloudflare Pages project for `metatronangola.pages.dev`
+**Live / stable.** Deploy finish is done (migration 0002 applied remotely, Worker + Pages published, secrets in use). Catalog, host auth, admin, anunciar, password-reset, and PWA are live.
+
+**Next:** no queued ops work. Wait for an explicit product task (bug, polish, or feature). Do not re-run deploy steps unless something is broken.
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.
+- Send `upload_preset` on flyer upload — current flow is authenticated `file` + `api_key` + `timestamp` + `signature` + `folder` only.
 - Merge this repo with Tem Gelo.
 - Add a JS framework unless product complexity forces it later.
 - Invent open event categories outside the curated list without product approval.
 - Leave docs stale after a change (free-tier continuity breaks).
+- List completed deploy steps as “next” — verify live before writing STATUS.
 
 ## Credentials (non-secret parts only)
 | Service | Value |
 |---------|--------|
 | Cloudflare email | antilopesao@gmail.com |
 | Cloudinary cloud name | wnsywpbl |
-| Cloudinary signed preset | metatron_signed |
+| Cloudinary upload | Authenticated sign (no preset); folder `metatron/flyers` |
 | Cloudinary API Key | 912531786721936 (Worker env only) |
 | Cloudinary API Secret | **Worker secret only** — never write to disk in this project |
 
@@ -57,12 +57,22 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - `icons/icon-180.png`, `icon-192.png`, `icon-512.png` — PWA / apple-touch (dark plate)
 - Legacy JPEGs kept for reference; UI uses PNGs
 
+
+## Deploy path (artifacts vs GitHub)
+
+Edits in `/home/workdir/artifacts/metatron/` are **not** live until copied into the GitHub deploy tree and published:
+
+- Worker: copy `worker/index.js` → `npx wrangler deploy` from that repo’s `worker/`
+- Static: copy HTML/CSS/JS → Cloudflare Pages publish for `metatronangola.pages.dev`
+
+Always verify live after deploy. Flyer sign changes require both Worker **and** Pages (`js/host.js`).
+
 ## How to continue
 1. Read `STATUS.md` (exact next task — start here).
 2. Read `BLUEPRINT.md` (architecture, schema, colours, API).
 3. Read `README.md` (quick orientation).
-4. Implement only the next task listed in STATUS.
+4. Implement only the task the user asked for.
 5. **In the same change:** update STATUS + HANDOFF + README + BLUEPRINT so the next AI stays current.
 
 ## Stack reminder
-Static HTML/CSS/JS · Cloudflare Pages · Worker · D1 · Leaflet · PWA · Cloudinary signed uploads. Free tier.
+Static HTML/CSS/JS · Cloudflare Pages · Worker · D1 · Leaflet · PWA · Cloudinary authenticated uploads. Free tier.

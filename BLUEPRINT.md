@@ -98,7 +98,7 @@ Filters will use this list. Do not open “any category” without product appro
 | Site | Cloudflare Pages (static HTML/CSS/JS) |
 | API | Cloudflare Worker |
 | DB | D1 |
-| Media | Cloudinary signed uploads (`metatron_signed`, cloud `wnsywpbl`) |
+| Media | Cloudinary authenticated uploads (cloud `wnsywpbl`, folder `metatron/flyers`) |
 | Map | Leaflet + OSM |
 | App shell | PWA |
 
@@ -195,9 +195,13 @@ Admin password: Worker secret only; never commit real value.
 ## Cloudinary
 
 - Cloud name: `wnsywpbl`  
-- Signed preset: `metatron_signed`  
-- API Key / Secret: Worker secrets only  
-- Flow: Worker signs → client uploads with signature + preset  
+- API Key / Secret: Worker secrets only (`CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_CLOUD_NAME`)  
+- **Upload mode (current):** authenticated signature — **no** `upload_preset`  
+  1. Host calls `POST /upload/sign` with Bearer token and optional `{ folder }` (default `metatron/flyers`)  
+  2. Worker signs `folder=…&timestamp=…` + API secret (SHA-1), returns `apiKey`, `timestamp`, `signature`, `folder`, `cloudName`  
+  3. Host `POST`s to `https://api.cloudinary.com/v1_1/{cloud}/image/upload` with only: `file`, `api_key`, `timestamp`, `signature`, `folder`  
+- Preset `metatron_signed` may still exist in the Cloudinary dashboard but is **not** used by app code (avoids signed-preset / eval-script edge cases)  
+- Never put API secret in client JS, HTML, or git  
 
 ## Phases
 
@@ -219,14 +223,16 @@ Admin password: Worker secret only; never commit real value.
 - Missing flyer → placeholder  
 - RSVP always stored; warn host if no contact published  
 
-## Deploy (later)
+## Deploy (done)
 
-1. Create D1, put database_id in wrangler.toml  
-2. `npx wrangler d1 migrations apply … --remote`  
-3. `wrangler secret put` ADMIN_PASSWORD, CLOUDINARY_*  
-4. `npx wrangler deploy`  
-5. Deploy static files to Pages  
-6. Smoke-test catalog, register, RSVP, admin  
+1. D1 created — `database_id` in `worker/wrangler.toml`  
+2. Migrations applied remote (`0001_init`, `0002_resets_ads`)  
+3. Worker secrets set (`ADMIN_PASSWORD`, `CLOUDINARY_*`)  
+4. Worker deployed: `https://metatron-api.antilopesao.workers.dev`  
+5. Static site on Pages: `https://metatronangola.pages.dev`  
+6. Smoke-tested: catalog, host auth routes, admin routes, anunciar, PWA assets  
+
+Re-run only if something is broken; do not list this checklist as “next” in STATUS.  
 
 ## Relation to Tem Gelo
 
