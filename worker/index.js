@@ -1,0 +1,915 @@
+/**
+ * Metatron Worker — Phase 1
+ *
+ * D1: hosts, sessions, events, rsvps, promo_slots, reports, site_meta, catalog_cache
+ *
+ * Routes:
+ *   GET  /health
+ *   GET  /catalog
+ *   POST /auth/register | /auth/login | /auth/logout
+ *   GET|PATCH /host/me
+ *   GET|POST /host/events
+ *   GET|PATCH|DELETE /host/events/:id
+ *   GET  /host/events/:id/rsvps
+ *   POST /rsvp
+ *   POST /report
+ *   GET  /admin/hosts | /admin/events | /admin/reports | /admin/promo
+ *   POST /admin/moderate | /admin/promo | /admin/republish
+ *   POST /upload/sign
+ *
+ * Bindings: DB (D1)
+ * Secrets: ADMIN_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+ */
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+const CATEGORIES = [
+  "Réveillon",
+  "House party",
+  "Festival",
+  "Night party",
+  "Stand-up comedy",
+  "Brunch",
+  "Artes e teatro",
+  "Concerts",
+];
+
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS });
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const method = request.method;
+
+    try {
+      if (path === "/health" || path === "/") {
+        return json({
+          ok: true,
+          service: "metatron-api",
+          phase: 1,
+          hasDb: Boolean(env.DB),
+        });
+      }
+
+      if (path === "/catalog" && method === "GET") {
+        return await handleCatalog(env);
+      }
+
+      if (path === "/auth/register" && method === "POST") {
+        return await handleRegister(request, env);
+      }
+      if (path === "/auth/login" && method === "POST") {
+        return await handleLogin(request, env);
+      }
+      if (path === "/auth/logout" && method === "POST") {
+        return await handleLogout(request, env);
+      }
+
+      if (path === "/host/me" && method === "GET") {
+        return await handleHostMe(request, env);
+      }
+      if (path === "/host/me" && method === "PATCH") {
+        return await handleHostMePatch(request, env);
+      }
+
+      if (path === "/host/events" && method === "GET") {
+        return await handleHostEventsList(request, env);
+      }
+      if (path === "/host/events" && method === "POST") {
+        return await handleHostEventCreate(request, env);
+      }
+
+      const eventMatch = path.match(/^\/host\/events\/([^/]+)(\/rsvps)?$/);
+      if (eventMatch) {
+        const eventId = eventMatch[1];
+        const isRsvps = Boolean(eventMatch[2]);
+        if (isRsvps && method === "GET") {
+          return await handleHostEventRsvps(request, env, eventId);
+        }
+        if (!isRsvps && method === "PATCH") {
+          return await handleHostEventPatch(request, env, eventId);
+        }
+        if (!isRsvps && method === "DELETE") {
+          return await handleHostEventDelete(request, env, eventId);
+        }
+      }
+
+      if (path === "/rsvp" && method === "POST") {
+        return await handleRsvp(request, env);
+      }
+      if (path === "/report" && method === "POST") {
+        return await handleReport(request, env);
+      }
+
+      if (path === "/upload/sign" && method === "POST") {
+        return await handleUploadSign(request, env);
+      }
+
+      if (path.startsWith("/admin/")) {
+        return await handleAdmin(request, env, path, method, url);
+      }
+
+      return json({ error: "not_found" }, 404);
+    } catch (err) {
+      const msg = err && err.message ? err.message : "server_error";
+      if (msg === "unauthorized") return json({ error: "unauthorized" }, 401);
+      if (msg === "forbidden") return json({ error: "forbidden" }, 403);
+      if (msg === "no_db") return json({ error: "database_not_configured" }, 503);
+      console.error(err);
+      return json({ error: "server_error", detail: String(msg) }, 500);
+    }
+  },
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...CORS,
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function requireDb(env) {
+  if (!env.DB) throw new Error("no_db");
+  return env.DB;
+}
+
+async function readJson(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function randomId(prefix = "x") {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return (
+    prefix +
+    Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+function randomToken() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function normalizeUsername(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
+}
+
+function isValidUsername(u) {
+  return /^[a-z0-9_]{3,24}$/.test(u);
+}
+
+function normalizeEmail(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
+function isValidEmail(e) {
+  if (!e) return true;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+}
+
+function normalizePhone(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("0") && d.length === 10) d = "244" + d.slice(1);
+  if (d.length === 9) d = "244" + d;
+  return d;
+}
+
+async function hashPassword(password, salt) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" },
+    key,
+    256
+  );
+  return Array.from(new Uint8Array(bits))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function saltFromBytes() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function bearerHost(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  if (!m) throw new Error("unauthorized");
+  const db = requireDb(env);
+  const token = m[1].trim();
+  const row = await db.prepare("SELECT host_id, exp FROM sessions WHERE token = ?").bind(token).first();
+  if (!row || row.exp < Date.now()) throw new Error("unauthorized");
+  const host = await db.prepare("SELECT * FROM hosts WHERE id = ?").bind(row.host_id).first();
+  if (!host || host.status === "banned") throw new Error("unauthorized");
+  return { host, token };
+}
+
+function requireAdmin(request, env, url) {
+  const pwd =
+    (url && url.searchParams.get("password")) || request.headers.get("X-Admin-Password") || "";
+  const expected = env.ADMIN_PASSWORD || "";
+  if (!expected || pwd !== expected) throw new Error("forbidden");
+}
+
+function derivePinState(ev, now = Date.now()) {
+  const start = Date.parse(ev.start_at);
+  const end = Date.parse(ev.end_at);
+  if (Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end) {
+    return "live";
+  }
+  if (ev.ticket_status === "sold_out") return "closed";
+  if (ev.ticket_status === "urgent") return "urgent";
+  if (Number.isFinite(start) && start - now <= 2 * 60 * 60 * 1000 && start > now) {
+    return "urgent";
+  }
+  if (Number.isFinite(end) && now > end) return "closed";
+  return "available";
+}
+
+function publicEvent(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    description: row.description || "",
+    lat: row.lat,
+    lng: row.lng,
+    neighborhood: row.neighborhood || "",
+    venue: row.venue || "",
+    startAt: row.start_at,
+    endAt: row.end_at,
+    ticketStatus: row.ticket_status,
+    lateEntry: Boolean(row.late_entry),
+    flyerUrl: row.flyer_url || null,
+    priceInfo: row.price_info || "",
+    contactWhatsapp: row.contact_whatsapp || null,
+    contactPhone: row.contact_phone || null,
+    pinState: derivePinState(row),
+    hostName: row.host_name || null,
+  };
+}
+
+async function rebuildCatalog(env) {
+  const db = requireDb(env);
+  const rows = await db
+    .prepare(
+      `SELECT e.*, h.name AS host_name
+       FROM events e
+       JOIN hosts h ON h.id = e.host_id
+       WHERE e.hidden = 0 AND h.status = 'active'
+       ORDER BY e.start_at ASC`
+    )
+    .all();
+
+  const events = (rows.results || []).map(publicEvent);
+
+  const promo = await db
+    .prepare(
+      `SELECT p.*, e.title, e.flyer_url, e.lat, e.lng
+       FROM promo_slots p
+       JOIN events e ON e.id = p.event_id
+       WHERE p.active = 1 AND p.ends_at > ?
+       ORDER BY p.priority DESC, p.starts_at ASC
+       LIMIT 20`
+    )
+    .bind(nowIso())
+    .all();
+
+  let texts = {};
+  const meta = await db.prepare("SELECT value FROM site_meta WHERE key = 'texts'").first();
+  if (meta && meta.value) {
+    try {
+      texts = JSON.parse(meta.value);
+    } catch {
+      texts = {};
+    }
+  }
+
+  const payload = {
+    updatedAt: nowIso(),
+    events,
+    promo: (promo.results || []).map((p) => ({
+      id: p.id,
+      eventId: p.event_id,
+      title: p.title,
+      flyerUrl: p.flyer_url,
+      lat: p.lat,
+      lng: p.lng,
+      startsAt: p.starts_at,
+      endsAt: p.ends_at,
+    })),
+    texts,
+    categories: CATEGORIES,
+  };
+
+  await db
+    .prepare(
+      `INSERT INTO catalog_cache (id, payload, updated_at) VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
+    )
+    .bind(JSON.stringify(payload), payload.updatedAt)
+    .run();
+
+  return payload;
+}
+
+async function handleCatalog(env) {
+  const db = requireDb(env);
+  const row = await db.prepare("SELECT payload, updated_at FROM catalog_cache WHERE id = 1").first();
+  if (row && row.payload) {
+    try {
+      return json(JSON.parse(row.payload));
+    } catch {
+      /* rebuild */
+    }
+  }
+  const payload = await rebuildCatalog(env);
+  return json(payload);
+}
+
+async function handleRegister(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const username = normalizeUsername(body.username);
+  const email = normalizeEmail(body.email);
+  const password = String(body.password || "");
+  const name = String(body.name || "").trim();
+
+  if (!isValidUsername(username)) return json({ error: "invalid_username" }, 400);
+  if (!isValidEmail(email)) return json({ error: "invalid_email" }, 400);
+  if (password.length < 6) return json({ error: "password_too_short" }, 400);
+  if (!name || name.length < 2) return json({ error: "invalid_name" }, 400);
+
+  const existing = await db
+    .prepare("SELECT id FROM hosts WHERE username = ? OR (? != '' AND email = ?)")
+    .bind(username, email, email)
+    .first();
+  if (existing) return json({ error: "username_or_email_taken" }, 409);
+
+  const id = randomId("h");
+  const salt = saltFromBytes();
+  const hash = await hashPassword(password, salt);
+  const ts = nowIso();
+
+  await db
+    .prepare(
+      `INSERT INTO hosts (id, username, email, password_hash, password_salt, name, whatsapp, phone, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`
+    )
+    .bind(
+      id,
+      username,
+      email || null,
+      hash,
+      salt,
+      name,
+      normalizePhone(body.whatsapp) || null,
+      normalizePhone(body.phone) || null,
+      ts,
+      ts
+    )
+    .run();
+
+  const token = randomToken();
+  await db
+    .prepare("INSERT INTO sessions (token, host_id, exp) VALUES (?, ?, ?)")
+    .bind(token, id, Date.now() + SESSION_MS)
+    .run();
+
+  return json({
+    token,
+    host: { id, username, email: email || null, name, status: "active" },
+  });
+}
+
+async function handleLogin(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const login = String(body.username || body.email || body.login || "")
+    .trim()
+    .toLowerCase();
+  const password = String(body.password || "");
+  if (!login || !password) return json({ error: "missing_credentials" }, 400);
+
+  const host = await db
+    .prepare("SELECT * FROM hosts WHERE username = ? OR email = ?")
+    .bind(login, login)
+    .first();
+  if (!host) return json({ error: "invalid_credentials" }, 401);
+  if (host.status === "banned") return json({ error: "banned" }, 403);
+
+  const hash = await hashPassword(password, host.password_salt);
+  if (hash !== host.password_hash) return json({ error: "invalid_credentials" }, 401);
+
+  const token = randomToken();
+  await db
+    .prepare("INSERT INTO sessions (token, host_id, exp) VALUES (?, ?, ?)")
+    .bind(token, host.id, Date.now() + SESSION_MS)
+    .run();
+
+  return json({
+    token,
+    host: {
+      id: host.id,
+      username: host.username,
+      email: host.email,
+      name: host.name,
+      status: host.status,
+    },
+  });
+}
+
+async function handleLogout(request, env) {
+  const db = requireDb(env);
+  const auth = request.headers.get("Authorization") || "";
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  if (m) {
+    await db.prepare("DELETE FROM sessions WHERE token = ?").bind(m[1].trim()).run();
+  }
+  return json({ ok: true });
+}
+
+async function handleHostMe(request, env) {
+  const { host } = await bearerHost(request, env);
+  return json({
+    id: host.id,
+    username: host.username,
+    email: host.email,
+    name: host.name,
+    whatsapp: host.whatsapp,
+    phone: host.phone,
+    status: host.status,
+  });
+}
+
+async function handleHostMePatch(request, env) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const name = body.name != null ? String(body.name).trim() : host.name;
+  const email = body.email != null ? normalizeEmail(body.email) : host.email;
+  const whatsapp = body.whatsapp != null ? normalizePhone(body.whatsapp) || null : host.whatsapp;
+  const phone = body.phone != null ? normalizePhone(body.phone) || null : host.phone;
+
+  if (!name || name.length < 2) return json({ error: "invalid_name" }, 400);
+  if (!isValidEmail(email || "")) return json({ error: "invalid_email" }, 400);
+
+  await db
+    .prepare(`UPDATE hosts SET name = ?, email = ?, whatsapp = ?, phone = ?, updated_at = ? WHERE id = ?`)
+    .bind(name, email || null, whatsapp, phone, nowIso(), host.id)
+    .run();
+
+  return json({ ok: true, name, email: email || null, whatsapp, phone });
+}
+
+function validateEventBody(body, partial = false) {
+  const errors = [];
+  if (!partial || body.title != null) {
+    if (!String(body.title || "").trim()) errors.push("title");
+  }
+  if (!partial || body.category != null) {
+    if (!CATEGORIES.includes(body.category)) errors.push("category");
+  }
+  if (!partial || body.lat != null || body.lng != null) {
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) errors.push("lat_lng");
+  }
+  if (!partial || body.startAt != null || body.endAt != null) {
+    const start = Date.parse(body.startAt);
+    const end = Date.parse(body.endAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) errors.push("times");
+  }
+  if (body.ticketStatus != null && !["available", "urgent", "sold_out"].includes(body.ticketStatus)) {
+    errors.push("ticket_status");
+  }
+  return errors;
+}
+
+async function handleHostEventsList(request, env) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const rows = await db
+    .prepare("SELECT * FROM events WHERE host_id = ? ORDER BY start_at DESC")
+    .bind(host.id)
+    .all();
+  return json({ events: (rows.results || []).map(publicEvent) });
+}
+
+async function handleHostEventCreate(request, env) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const errors = validateEventBody(body, false);
+  if (errors.length) return json({ error: "validation", fields: errors }, 400);
+
+  const id = randomId("e");
+  const ts = nowIso();
+  await db
+    .prepare(
+      `INSERT INTO events (
+        id, host_id, title, category, description, lat, lng, neighborhood, venue,
+        start_at, end_at, ticket_status, late_entry, flyer_url, price_info,
+        contact_whatsapp, contact_phone, hidden, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+    )
+    .bind(
+      id,
+      host.id,
+      String(body.title).trim(),
+      body.category,
+      String(body.description || "").trim() || null,
+      Number(body.lat),
+      Number(body.lng),
+      String(body.neighborhood || "").trim() || null,
+      String(body.venue || "").trim() || null,
+      new Date(body.startAt).toISOString(),
+      new Date(body.endAt).toISOString(),
+      body.ticketStatus || "available",
+      body.lateEntry ? 1 : 0,
+      body.flyerUrl || null,
+      String(body.priceInfo || "").trim() || null,
+      normalizePhone(body.contactWhatsapp) || host.whatsapp || null,
+      normalizePhone(body.contactPhone) || host.phone || null,
+      ts,
+      ts
+    )
+    .run();
+
+  await rebuildCatalog(env);
+  const row = await db
+    .prepare("SELECT e.*, h.name AS host_name FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?")
+    .bind(id)
+    .first();
+  return json({ event: publicEvent(row) }, 201);
+}
+
+async function handleHostEventPatch(request, env, eventId) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const existing = await db
+    .prepare("SELECT * FROM events WHERE id = ? AND host_id = ?")
+    .bind(eventId, host.id)
+    .first();
+  if (!existing) return json({ error: "not_found" }, 404);
+
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+  const errors = validateEventBody(body, true);
+  if (errors.length) return json({ error: "validation", fields: errors }, 400);
+
+  const title = body.title != null ? String(body.title).trim() : existing.title;
+  const category = body.category != null ? body.category : existing.category;
+  const description =
+    body.description != null ? String(body.description).trim() : existing.description;
+  const lat = body.lat != null ? Number(body.lat) : existing.lat;
+  const lng = body.lng != null ? Number(body.lng) : existing.lng;
+  const neighborhood =
+    body.neighborhood != null ? String(body.neighborhood).trim() : existing.neighborhood;
+  const venue = body.venue != null ? String(body.venue).trim() : existing.venue;
+  const startAt = body.startAt != null ? new Date(body.startAt).toISOString() : existing.start_at;
+  const endAt = body.endAt != null ? new Date(body.endAt).toISOString() : existing.end_at;
+  const ticketStatus = body.ticketStatus != null ? body.ticketStatus : existing.ticket_status;
+  const lateEntry = body.lateEntry != null ? (body.lateEntry ? 1 : 0) : existing.late_entry;
+  const flyerUrl = body.flyerUrl != null ? body.flyerUrl : existing.flyer_url;
+  const priceInfo = body.priceInfo != null ? String(body.priceInfo).trim() : existing.price_info;
+  const contactWhatsapp =
+    body.contactWhatsapp != null
+      ? normalizePhone(body.contactWhatsapp) || null
+      : existing.contact_whatsapp;
+  const contactPhone =
+    body.contactPhone != null ? normalizePhone(body.contactPhone) || null : existing.contact_phone;
+
+  await db
+    .prepare(
+      `UPDATE events SET
+        title = ?, category = ?, description = ?, lat = ?, lng = ?, neighborhood = ?, venue = ?,
+        start_at = ?, end_at = ?, ticket_status = ?, late_entry = ?, flyer_url = ?, price_info = ?,
+        contact_whatsapp = ?, contact_phone = ?, updated_at = ?
+       WHERE id = ? AND host_id = ?`
+    )
+    .bind(
+      title,
+      category,
+      description || null,
+      lat,
+      lng,
+      neighborhood || null,
+      venue || null,
+      startAt,
+      endAt,
+      ticketStatus,
+      lateEntry,
+      flyerUrl,
+      priceInfo || null,
+      contactWhatsapp,
+      contactPhone,
+      nowIso(),
+      eventId,
+      host.id
+    )
+    .run();
+
+  await rebuildCatalog(env);
+  const row = await db
+    .prepare("SELECT e.*, h.name AS host_name FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?")
+    .bind(eventId)
+    .first();
+  return json({ event: publicEvent(row) });
+}
+
+async function handleHostEventDelete(request, env, eventId) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const existing = await db
+    .prepare("SELECT id FROM events WHERE id = ? AND host_id = ?")
+    .bind(eventId, host.id)
+    .first();
+  if (!existing) return json({ error: "not_found" }, 404);
+  await db.prepare("DELETE FROM events WHERE id = ?").bind(eventId).run();
+  await rebuildCatalog(env);
+  return json({ ok: true });
+}
+
+async function handleHostEventRsvps(request, env, eventId) {
+  const { host } = await bearerHost(request, env);
+  const db = requireDb(env);
+  const ev = await db
+    .prepare("SELECT id FROM events WHERE id = ? AND host_id = ?")
+    .bind(eventId, host.id)
+    .first();
+  if (!ev) return json({ error: "not_found" }, 404);
+  const rows = await db
+    .prepare(
+      "SELECT id, name, email, phone, created_at FROM rsvps WHERE event_id = ? ORDER BY created_at DESC"
+    )
+    .bind(eventId)
+    .all();
+  return json({ rsvps: rows.results || [] });
+}
+
+async function handleRsvp(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const eventId = String(body.eventId || "").trim();
+  const name = String(body.name || "").trim();
+  const email = normalizeEmail(body.email);
+  const phone = normalizePhone(body.phone);
+
+  if (!eventId || !name || !email || !phone) return json({ error: "missing_fields" }, 400);
+  if (!isValidEmail(email)) return json({ error: "invalid_email" }, 400);
+
+  const ev = await db
+    .prepare(
+      `SELECT e.id FROM events e JOIN hosts h ON h.id = e.host_id
+       WHERE e.id = ? AND e.hidden = 0 AND h.status = 'active'`
+    )
+    .bind(eventId)
+    .first();
+  if (!ev) return json({ error: "event_not_found" }, 404);
+
+  const id = randomId("r");
+  await db
+    .prepare("INSERT INTO rsvps (id, event_id, name, email, phone, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, eventId, name, email, phone, nowIso())
+    .run();
+
+  return json({
+    ok: true,
+    id,
+    message: "O organizador vai contactar-te com os dados de pagamento.",
+  });
+}
+
+async function handleReport(request, env) {
+  const db = requireDb(env);
+  const body = await readJson(request);
+  if (!body) return json({ error: "invalid_json" }, 400);
+
+  const targetType = body.targetType === "host" ? "host" : "event";
+  const targetId = String(body.targetId || "").trim();
+  if (!targetId) return json({ error: "missing_target" }, 400);
+
+  const id = randomId("rp");
+  await db
+    .prepare(
+      `INSERT INTO reports (id, target_type, target_id, reason, reporter_info, status, created_at)
+       VALUES (?, ?, ?, ?, ?, 'open', ?)`
+    )
+    .bind(
+      id,
+      targetType,
+      targetId,
+      String(body.reason || "").trim() || null,
+      String(body.reporterInfo || "").trim() || null,
+      nowIso()
+    )
+    .run();
+
+  return json({ ok: true, id });
+}
+
+async function handleUploadSign(request, env) {
+  await bearerHost(request, env);
+
+  const cloud = env.CLOUDINARY_CLOUD_NAME || "wnsywpbl";
+  const apiKey = env.CLOUDINARY_API_KEY;
+  const apiSecret = env.CLOUDINARY_API_SECRET;
+  if (!apiKey || !apiSecret) {
+    return json({ error: "cloudinary_not_configured" }, 503);
+  }
+
+  const body = await readJson(request);
+  const folder = (body && body.folder) || "metatron/flyers";
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  const toSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-1", enc.encode(toSign));
+  const signature = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  return json({
+    cloudName: cloud,
+    apiKey,
+    timestamp,
+    signature,
+    folder,
+    preset: "metatron_signed",
+  });
+}
+
+async function handleAdmin(request, env, path, method, url) {
+  requireAdmin(request, env, url);
+  const db = requireDb(env);
+
+  if (path === "/admin/hosts" && method === "GET") {
+    const rows = await db
+      .prepare(
+        "SELECT id, username, email, name, status, created_at FROM hosts ORDER BY created_at DESC"
+      )
+      .all();
+    return json({ hosts: rows.results || [] });
+  }
+
+  if (path === "/admin/events" && method === "GET") {
+    const rows = await db
+      .prepare(
+        `SELECT e.*, h.name AS host_name, h.username AS host_username
+         FROM events e JOIN hosts h ON h.id = e.host_id
+         ORDER BY e.start_at DESC LIMIT 200`
+      )
+      .all();
+    return json({
+      events: (rows.results || []).map((r) => ({
+        ...publicEvent(r),
+        hostId: r.host_id,
+        hostUsername: r.host_username,
+        hidden: Boolean(r.hidden),
+      })),
+    });
+  }
+
+  if (path === "/admin/reports" && method === "GET") {
+    const rows = await db.prepare("SELECT * FROM reports ORDER BY created_at DESC LIMIT 100").all();
+    return json({ reports: rows.results || [] });
+  }
+
+  if (path === "/admin/promo" && method === "GET") {
+    const rows = await db
+      .prepare(
+        `SELECT p.*, e.title FROM promo_slots p JOIN events e ON e.id = p.event_id ORDER BY p.priority DESC`
+      )
+      .all();
+    return json({ slots: rows.results || [] });
+  }
+
+  if (path === "/admin/promo" && method === "POST") {
+    const body = await readJson(request);
+    if (!body || !body.eventId) return json({ error: "missing_event" }, 400);
+    const id = randomId("p");
+    await db
+      .prepare(
+        `INSERT INTO promo_slots (id, event_id, starts_at, ends_at, active, priority, created_at)
+         VALUES (?, ?, ?, ?, 1, ?, ?)`
+      )
+      .bind(
+        id,
+        body.eventId,
+        body.startsAt || nowIso(),
+        body.endsAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        Number(body.priority) || 0,
+        nowIso()
+      )
+      .run();
+    await rebuildCatalog(env);
+    return json({ ok: true, id }, 201);
+  }
+
+  if (path === "/admin/moderate" && method === "POST") {
+    const body = await readJson(request);
+    if (!body) return json({ error: "invalid_json" }, 400);
+    const action = body.action;
+
+    if (action === "ban_host" && body.hostId) {
+      await db
+        .prepare("UPDATE hosts SET status = 'banned', updated_at = ? WHERE id = ?")
+        .bind(nowIso(), body.hostId)
+        .run();
+      await rebuildCatalog(env);
+      return json({ ok: true });
+    }
+    if (action === "unban_host" && body.hostId) {
+      await db
+        .prepare("UPDATE hosts SET status = 'active', updated_at = ? WHERE id = ?")
+        .bind(nowIso(), body.hostId)
+        .run();
+      await rebuildCatalog(env);
+      return json({ ok: true });
+    }
+    if (action === "hide_event" && body.eventId) {
+      await db
+        .prepare("UPDATE events SET hidden = 1, updated_at = ? WHERE id = ?")
+        .bind(nowIso(), body.eventId)
+        .run();
+      await rebuildCatalog(env);
+      return json({ ok: true });
+    }
+    if (action === "unhide_event" && body.eventId) {
+      await db
+        .prepare("UPDATE events SET hidden = 0, updated_at = ? WHERE id = ?")
+        .bind(nowIso(), body.eventId)
+        .run();
+      await rebuildCatalog(env);
+      return json({ ok: true });
+    }
+    if (action === "delete_event" && body.eventId) {
+      await db.prepare("DELETE FROM events WHERE id = ?").bind(body.eventId).run();
+      await rebuildCatalog(env);
+      return json({ ok: true });
+    }
+    if (action === "resolve_report" && body.reportId) {
+      await db
+        .prepare("UPDATE reports SET status = 'resolved', resolved_at = ? WHERE id = ?")
+        .bind(nowIso(), body.reportId)
+        .run();
+      return json({ ok: true });
+    }
+    return json({ error: "unknown_action" }, 400);
+  }
+
+  if (path === "/admin/republish" && method === "POST") {
+    const payload = await rebuildCatalog(env);
+    return json({ ok: true, count: payload.events.length, updatedAt: payload.updatedAt });
+  }
+
+  return json({ error: "not_found" }, 404);
+}

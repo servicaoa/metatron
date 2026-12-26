@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="description" content="Metatron — o que está a acontecer em Angola. Mapa ao vivo de eventos e festas." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Metatron" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <title>Metatron — O que está a acontecer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="map" class="map-root" role="application" aria-label="Mapa de eventos"></div>
+
+  <header class="top-bar">
+    <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <a href="index.html" class="brand" aria-label="Metatron">
+      <img src="images/logo-wordmark.png" alt="Metatron" class="brand-logo" />
+    </a>
+    <div class="top-meta" id="event-count">—</div>
+  </header>
+
+  <div class="legend" id="legend">
+    <div class="legend-item"><span class="dot available"></span> Disponível</div>
+    <div class="legend-item"><span class="dot urgent"></span> A começar</div>
+    <div class="legend-item"><span class="dot live"></span> A decorrer</div>
+    <div class="legend-item"><span class="dot closed"></span> Esgotado / terminou</div>
+  </div>
+
+  <div class="map-tools">
+    <button type="button" class="tool-btn" id="btn-filters" aria-label="Filtros">Filtros</button>
+    <button type="button" class="tool-btn" id="btn-goto" aria-label="Ir para">Ir para…</button>
+  </div>
+
+  <aside class="panel filters-panel hidden" id="filters-panel" aria-hidden="true">
+    <div class="panel-head">
+      <strong>Filtros</strong>
+      <button type="button" class="panel-close" id="filters-close" aria-label="Fechar">×</button>
+    </div>
+    <div class="panel-body">
+      <label class="field-label">Quando</label>
+      <div class="chip-row" id="filter-when">
+        <button type="button" class="chip active" data-when="any">Qualquer</button>
+        <button type="button" class="chip" data-when="now">Agora</button>
+        <button type="button" class="chip" data-when="today">Hoje</button>
+        <button type="button" class="chip" data-when="weekend">Fim-de-semana</button>
+        <button type="button" class="chip" data-when="week">Esta semana</button>
+      </div>
+      <label class="field-label">Estado</label>
+      <div class="chip-row" id="filter-state">
+        <button type="button" class="chip active" data-state="any">Todos</button>
+        <button type="button" class="chip" data-state="available">Com bilhetes</button>
+        <button type="button" class="chip" data-state="urgent">A começar</button>
+        <button type="button" class="chip" data-state="live">A decorrer</button>
+        <button type="button" class="chip" data-state="closed">Esgotado</button>
+      </div>
+      <label class="field-label">Categoria</label>
+      <div class="chip-row" id="filter-category"></div>
+      <label class="check-row">
+        <input type="checkbox" id="filter-late" />
+        Ainda aceita entrada
+      </label>
+      <button type="button" class="btn-primary" id="filters-apply">Aplicar</button>
+      <button type="button" class="btn-ghost" id="filters-reset">Limpar</button>
+    </div>
+  </aside>
+
+  <aside class="panel goto-panel hidden" id="goto-panel" aria-hidden="true">
+    <div class="panel-head">
+      <strong>Ir para</strong>
+      <button type="button" class="panel-close" id="goto-close" aria-label="Fechar">×</button>
+    </div>
+    <div class="panel-body" id="goto-list"></div>
+  </aside>
+
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <nav class="drawer hidden" id="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <img src="images/logo-wordmark.png" alt="Metatron" height="32" />
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="Fechar">×</button>
+    </div>
+    <ul class="drawer-nav">
+      <li><a href="host.html">Entrar / Criar conta (organizador)</a></li>
+      <li><button type="button" id="drawer-safety">Segurança</button></li>
+      <li><button type="button" id="drawer-install">Instalar app</button></li>
+    </ul>
+  </nav>
+
+  <div class="event-card hidden" id="event-card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+    <button type="button" class="card-close" id="card-close" aria-label="Fechar">×</button>
+    <div class="card-flyer-wrap">
+      <img id="card-flyer" class="card-flyer hidden" alt="Flyer" />
+      <button type="button" class="card-flyer-open hidden" id="card-flyer-open" aria-label="Ampliar flyer">⛶</button>
+    </div>
+    <div class="card-body">
+      <div class="card-badges">
+        <span class="badge-status" id="card-status"></span>
+        <span class="badge-cat" id="card-category"></span>
+      </div>
+      <h2 id="card-title"></h2>
+      <p class="card-meta" id="card-meta"></p>
+      <p class="card-place" id="card-place"></p>
+      <p class="card-price" id="card-price"></p>
+      <div class="card-actions">
+        <button type="button" class="btn-primary" id="card-rsvp">Confirmar presença</button>
+        <button type="button" class="btn-secondary" id="card-more">Ver mais</button>
+        <a class="btn-wa hidden" id="card-wa" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn-call hidden" id="card-call">Ligar</a>
+        <button type="button" class="btn-ghost" id="card-report">Reportar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet hidden" id="detail-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <button type="button" class="sheet-close" id="detail-close" aria-label="Fechar">×</button>
+    <div class="sheet-body" id="detail-body"></div>
+  </div>
+
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Fechar">×</button>
+    <img id="lightbox-img" alt="Flyer" />
+  </div>
+
+  <div class="bottom-slot" id="bottom-slot">
+    <div class="safety-banner" id="safety-banner">
+      <div>
+        <strong>Atenção de Segurança:</strong>
+        <span>
+          Confirme sempre o evento e o local. Não partilhe dados sensíveis.
+          Prefira zonas conhecidas e contacte o organizador antes de ir.
+        </span>
+      </div>
+      <button type="button" aria-label="Fechar" id="safety-close">×</button>
+    </div>
+    <div class="promo-bar hidden" id="promo-bar" aria-label="Destaque pago">
+      <span class="promo-label">Destaque</span>
+      <img class="promo-thumb hidden" id="promo-thumb" alt="" />
+      <div class="promo-text">
+        <strong id="promo-title">—</strong>
+        <span id="promo-sub"></span>
+      </div>
+      <button type="button" class="promo-cta" id="promo-cta">Ver no mapa</button>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZsMN4qyq8ClaLRaxapwxkqn15I=" crossorigin=""></script>
+  <script src="js/shared.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/install.js"></script>
+</body>
+</html>

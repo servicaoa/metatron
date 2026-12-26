@@ -1,0 +1,33 @@
+.admin-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.admin-row {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+  font-size: 0.88rem;
+}
+.admin-row strong { display: block; margin-bottom: 0.2rem; }
+.admin-row .meta { color: var(--muted); font-size: 0.78rem; margin-bottom: 0.45rem; }
+.admin-row .actions { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.admin-row .actions button {
+  font-size: 0.72rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.admin-row .actions button.danger { color: #fca5a5; }
+.admin-row .tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  margin-right: 0.25rem;
+}
+.admin-row .tag.banned { background: rgba(239,68,68,0.2); color: #fca5a5; }
+.admin-row .tag.hidden-ev { background: rgba(245,158,11,0.2); color: #fcd34d; }
+.admin-page code { font-size: 0.8em; color: var(--electric-2); }

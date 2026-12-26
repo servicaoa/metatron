@@ -1,0 +1,51 @@
+# Metatron — STATUS
+
+**Updated:** 2026-12-26  
+**Phase:** 5 complete → next is deploy (Pages + Worker + D1)
+
+## One-liner
+PWA ready: service worker (network-first HTML, never cache API), manifest icons, install from drawer (native + iOS guided sheet). Admin + map + host shells from prior phases.
+
+## Done
+- [x] Phase 0–3
+- [x] Phase 4 admin
+- [x] Phase 5 PWA:
+  - [x] `sw.js` — network-first HTML; cache-first static; never cache catalog/API; aggressive skipWaiting + clients.claim
+  - [x] `manifest.json` — 192 / 512 PNG icons, scope `/`
+  - [x] `icons/icon-180.png`, `icon-192.png`, `icon-512.png` from logo-mark
+  - [x] `js/install.js` — beforeinstallprompt + iOS sheet; SW register
+  - [x] Drawer “Instalar app” wired (drawer only)
+  - [x] apple-touch-icon + favicon PNG
+
+## In progress
+- Nothing
+
+## Next task (Deploy)
+1. Create D1 database; uncomment binding in `worker/wrangler.toml`; run migration
+2. Set Worker secrets: `ADMIN_PASSWORD`, Cloudinary API Secret (and Key if not already)
+3. `wrangler deploy` Worker → set real `API_BASE` in `js/shared.js`
+4. Deploy static site to Cloudflare Pages (`metatron` project)
+5. Smoke-test: map catalog, host auth, admin unlock, PWA install, offline HTML shell
+
+## Security note
+Admin password is **not** committed. User types it; stored in sessionStorage for the tab session. Worker secret `ADMIN_PASSWORD` is source of truth. No Cloudinary secret in client.
+
+## Verify Phase 5
+```bash
+test -f /home/workdir/artifacts/metatron/sw.js
+test -f /home/workdir/artifacts/metatron/js/install.js
+test -f /home/workdir/artifacts/metatron/icons/icon-192.png
+test -f /home/workdir/artifacts/metatron/icons/icon-512.png
+grep -q "serviceWorker" /home/workdir/artifacts/metatron/js/install.js
+grep -q "skipWaiting" /home/workdir/artifacts/metatron/sw.js
+grep -q "install.js" /home/workdir/artifacts/metatron/index.html
+grep -q "icon-192.png" /home/workdir/artifacts/metatron/manifest.json
+```
+
+## History
+| Date | Change |
+|------|--------|
+| 2026-12-26 | Phases 0–3 |
+| 2026-12-26 | Phase 4: admin panel |
+| 2026-12-26 | Phase 5: PWA (SW, manifest, install) |
+| 2026-12-26 | Logo refinement: transparent PNGs, electric wordmark, white mono, PWA icons regenerated |

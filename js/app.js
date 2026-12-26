@@ -1,0 +1,590 @@
+/**
+ * Metatron public map — Phase 2
+ * Leaflet + catalog poll + filters + card + RSVP + promo + safety
+ */
+(function () {
+  const M = window.Metatron || {};
+  const API_BASE = M.API_BASE || "";
+  const CATALOG_URL = API_BASE + "/catalog";
+  const POLL_MS = 30000;
+  const SAFETY_MS = 10000;
+  const PROMO_ROTATE_MS = 12000;
+
+  const ANGOLA_BOUNDS = [
+    [-18.5, 11.0],
+    [-4.0, 24.5],
+  ];
+
+  const PLACES = [
+    { name: "Angola (todo o país)", bounds: ANGOLA_BOUNDS },
+    { name: "Luanda", center: [-8.8383, 13.2344], zoom: 11 },
+    { name: "Benguela", center: [-12.5763, 13.4055], zoom: 12 },
+    { name: "Huambo", center: [-12.7761, 15.7393], zoom: 12 },
+    { name: "Lubango (Huíla)", center: [-14.9172, 13.4925], zoom: 12 },
+    { name: "Cabinda", center: [-5.55, 12.2], zoom: 11 },
+    { name: "Namibe", center: [-15.1961, 12.1522], zoom: 12 },
+    { name: "Malanje", center: [-9.5402, 16.341], zoom: 12 },
+    { name: "Uíge", center: [-7.6087, 15.0613], zoom: 12 },
+  ];
+
+  const STATUS_LABEL = {
+    available: "Disponível",
+    urgent: "A começar",
+    live: "A decorrer",
+    closed: "Esgotado / terminou",
+  };
+
+  let map;
+  let markersLayer;
+  let allEvents = [];
+  let promoSlots = [];
+  let selectedId = null;
+  let promoIndex = 0;
+  let promoTimer = null;
+  let safetyTimer = null;
+  let catalogLoadedOnce = false;
+  let lastUpdatedAt = null;
+
+  const filters = {
+    when: "any",
+    state: "any",
+    categories: new Set(),
+    lateOnly: false,
+  };
+
+  // ─── boot ───────────────────────────────────────────────
+  document.addEventListener("DOMContentLoaded", () => {
+    initMap();
+    initUI();
+    buildCategoryChips();
+    buildGotoList();
+    loadCatalog();
+    setInterval(loadCatalog, POLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") loadCatalog();
+    });
+    startSafetyTimer();
+  });
+
+  function initMap() {
+    const bounds = L.latLngBounds(ANGOLA_BOUNDS[0], ANGOLA_BOUNDS[1]);
+    map = L.map("map", {
+      zoomControl: false,
+      attributionControl: true,
+      maxBounds: bounds,
+      maxBoundsViscosity: 0.85,
+      minZoom: 5,
+      maxZoom: 18,
+    }).fitBounds(bounds, { padding: [16, 16] });
+
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    markersLayer = L.layerGroup().addTo(map);
+    map.on("click", () => closeCard());
+  }
+
+  function initUI() {
+    const $ = (id) => document.getElementById(id);
+
+    $("menu-btn")?.addEventListener("click", openDrawer);
+    $("drawer-close")?.addEventListener("click", closeDrawer);
+    $("drawer-backdrop")?.addEventListener("click", closeDrawer);
+    $("drawer-safety")?.addEventListener("click", () => {
+      closeDrawer();
+      showSafety();
+    });
+
+    $("btn-filters")?.addEventListener("click", () => openPanel("filters-panel"));
+    $("filters-close")?.addEventListener("click", () => closePanel("filters-panel"));
+    $("filters-apply")?.addEventListener("click", applyFilters);
+    $("filters-reset")?.addEventListener("click", resetFilters);
+
+    $("btn-goto")?.addEventListener("click", () => openPanel("goto-panel"));
+    $("goto-close")?.addEventListener("click", () => closePanel("goto-panel"));
+
+    $("card-close")?.addEventListener("click", closeCard);
+    $("card-rsvp")?.addEventListener("click", () => {
+      const ev = allEvents.find((e) => e.id === selectedId);
+      if (ev) openDetail(ev, true);
+    });
+    $("card-more")?.addEventListener("click", () => {
+      const ev = allEvents.find((e) => e.id === selectedId);
+      if (ev) openDetail(ev, false);
+    });
+    $("card-report")?.addEventListener("click", reportSelected);
+    $("card-flyer-open")?.addEventListener("click", () => {
+      const img = $("card-flyer");
+      if (img && img.src) openLightbox(img.src);
+    });
+    $("card-flyer")?.addEventListener("click", () => {
+      const img = $("card-flyer");
+      if (img && img.src) openLightbox(img.src);
+    });
+
+    $("detail-close")?.addEventListener("click", closeDetail);
+    $("lightbox-close")?.addEventListener("click", closeLightbox);
+    $("lightbox")?.addEventListener("click", (e) => {
+      if (e.target.id === "lightbox") closeLightbox();
+    });
+
+    $("safety-close")?.addEventListener("click", hideSafety);
+    $("promo-cta")?.addEventListener("click", () => {
+      const slot = promoSlots[promoIndex];
+      if (!slot) return;
+      const ev = allEvents.find((e) => e.id === slot.eventId);
+      if (ev && Number.isFinite(ev.lat) && Number.isFinite(ev.lng)) {
+        map.setView([ev.lat, ev.lng], 14);
+        openCard(ev);
+      }
+    });
+
+    // chip exclusive groups
+    bindChipGroup("filter-when", "when", "data-when");
+    bindChipGroup("filter-state", "state", "data-state");
+  }
+
+  function bindChipGroup(containerId, key, attr) {
+    const root = document.getElementById(containerId);
+    if (!root) return;
+    root.addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      root.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      filters[key] = btn.getAttribute(attr);
+    });
+  }
+
+  function buildCategoryChips() {
+    const root = document.getElementById("filter-category");
+    if (!root) return;
+    root.innerHTML = "";
+    (M.CATEGORIES || []).forEach((cat) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = cat;
+      b.dataset.cat = cat;
+      b.addEventListener("click", () => {
+        if (filters.categories.has(cat)) {
+          filters.categories.delete(cat);
+          b.classList.remove("active");
+        } else {
+          filters.categories.add(cat);
+          b.classList.add("active");
+        }
+      });
+      root.appendChild(b);
+    });
+  }
+
+  function buildGotoList() {
+    const root = document.getElementById("goto-list");
+    if (!root) return;
+    root.innerHTML = "";
+    PLACES.forEach((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "goto-item";
+      b.textContent = p.name;
+      b.addEventListener("click", () => {
+        if (p.bounds) {
+          map.fitBounds(L.latLngBounds(p.bounds[0], p.bounds[1]), { padding: [16, 16] });
+        } else {
+          map.setView(p.center, p.zoom || 12);
+        }
+        closePanel("goto-panel");
+      });
+      root.appendChild(b);
+    });
+  }
+
+  // ─── catalog ─────────────────────────────────────────────
+  async function loadCatalog() {
+    if (!API_BASE || API_BASE.includes("example.workers.dev")) {
+      if (!catalogLoadedOnce) {
+        setCount("API offline");
+        catalogLoadedOnce = true;
+      }
+      return;
+    }
+    try {
+      const res = await fetch(CATALOG_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("catalog " + res.status);
+      const data = await res.json();
+      if (data.updatedAt && data.updatedAt === lastUpdatedAt && catalogLoadedOnce) return;
+      lastUpdatedAt = data.updatedAt || null;
+      allEvents = Array.isArray(data.events) ? data.events : [];
+      promoSlots = Array.isArray(data.promo) ? data.promo : [];
+      catalogLoadedOnce = true;
+      renderMarkers();
+      updatePromo();
+    } catch (err) {
+      console.warn("catalog load failed", err);
+      if (!catalogLoadedOnce) {
+        setCount("Sem ligação");
+        catalogLoadedOnce = true;
+      }
+    }
+  }
+
+  function applyFilters() {
+    filters.lateOnly = Boolean(document.getElementById("filter-late")?.checked);
+    closePanel("filters-panel");
+    renderMarkers();
+  }
+
+  function resetFilters() {
+    filters.when = "any";
+    filters.state = "any";
+    filters.categories.clear();
+    filters.lateOnly = false;
+    document.getElementById("filter-late").checked = false;
+    document.querySelectorAll("#filter-when .chip, #filter-state .chip").forEach((c, i) => {
+      c.classList.toggle("active", i === 0);
+    });
+    document.querySelectorAll("#filter-category .chip").forEach((c) => c.classList.remove("active"));
+    renderMarkers();
+  }
+
+  function passesFilters(ev) {
+    const now = Date.now();
+    const start = Date.parse(ev.startAt);
+    const end = Date.parse(ev.endAt);
+    const state = ev.pinState || "available";
+
+    if (filters.state !== "any" && state !== filters.state) return false;
+    if (filters.lateOnly && !ev.lateEntry) return false;
+    if (filters.categories.size && !filters.categories.has(ev.category)) return false;
+
+    if (filters.when === "now") {
+      if (!(Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end)) return false;
+    } else if (filters.when === "today") {
+      const d0 = new Date();
+      d0.setHours(0, 0, 0, 0);
+      const d1 = new Date(d0);
+      d1.setDate(d1.getDate() + 1);
+      if (!(Number.isFinite(start) && start < d1.getTime() && end > d0.getTime())) return false;
+    } else if (filters.when === "weekend") {
+      // next Sat–Sun window from today
+      const d = new Date();
+      const day = d.getDay();
+      const toSat = (6 - day + 7) % 7;
+      const sat = new Date(d);
+      sat.setHours(0, 0, 0, 0);
+      sat.setDate(sat.getDate() + toSat);
+      const mon = new Date(sat);
+      mon.setDate(mon.getDate() + 2);
+      if (!(Number.isFinite(start) && start < mon.getTime() && end > sat.getTime())) return false;
+    } else if (filters.when === "week") {
+      const d0 = new Date();
+      d0.setHours(0, 0, 0, 0);
+      const d7 = new Date(d0);
+      d7.setDate(d7.getDate() + 7);
+      if (!(Number.isFinite(start) && start < d7.getTime() && end > d0.getTime())) return false;
+    }
+    return true;
+  }
+
+  function renderMarkers() {
+    markersLayer.clearLayers();
+    const visible = allEvents.filter(
+      (ev) => Number.isFinite(ev.lat) && Number.isFinite(ev.lng) && passesFilters(ev)
+    );
+    visible.forEach((ev) => {
+      const state = ev.pinState || "available";
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="pin-marker ${state}"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+      });
+      const marker = L.marker([ev.lat, ev.lng], { icon, riseOnHover: true });
+      marker.on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+        openCard(ev);
+      });
+      markersLayer.addLayer(marker);
+    });
+    setCount(visible.length + " evento" + (visible.length === 1 ? "" : "s"));
+  }
+
+  function setCount(text) {
+    const el = document.getElementById("event-count");
+    if (el) el.textContent = text;
+  }
+
+  // ─── card / detail ───────────────────────────────────────
+  function openCard(ev) {
+    selectedId = ev.id;
+    const state = ev.pinState || "available";
+    const $ = (id) => document.getElementById(id);
+
+    $("card-title").textContent = ev.title || "Evento";
+    $("card-category").textContent = ev.category || "";
+    const st = $("card-status");
+    st.textContent = STATUS_LABEL[state] || state;
+    st.className = "badge-status " + state;
+    if (state === "live" && ev.ticketStatus === "sold_out") {
+      st.textContent = "Esgotado · a decorrer";
+    }
+
+    $("card-meta").textContent = formatTimeRange(ev.startAt, ev.endAt);
+    const place = [ev.venue, ev.neighborhood].filter(Boolean).join(" · ") || "Local no mapa";
+    $("card-place").textContent = place;
+    $("card-price").textContent = ev.priceInfo || "";
+    $("card-price").classList.toggle("hidden", !ev.priceInfo);
+
+    const flyer = $("card-flyer");
+    const flyerOpen = $("card-flyer-open");
+    if (ev.flyerUrl) {
+      flyer.src = ev.flyerUrl;
+      flyer.classList.remove("hidden");
+      flyerOpen.classList.remove("hidden");
+    } else {
+      flyer.removeAttribute("src");
+      flyer.classList.add("hidden");
+      flyerOpen.classList.add("hidden");
+    }
+
+    const wa = $("card-wa");
+    if (ev.contactWhatsapp) {
+      wa.href = "https://wa.me/" + String(ev.contactWhatsapp).replace(/\D/g, "");
+      wa.classList.remove("hidden");
+    } else {
+      wa.classList.add("hidden");
+    }
+    const call = $("card-call");
+    if (ev.contactPhone) {
+      call.href = "tel:+" + String(ev.contactPhone).replace(/\D/g, "");
+      call.classList.remove("hidden");
+    } else {
+      call.classList.add("hidden");
+    }
+
+    $("event-card").classList.remove("hidden");
+  }
+
+  function closeCard() {
+    selectedId = null;
+    document.getElementById("event-card")?.classList.add("hidden");
+  }
+
+  function openDetail(ev, focusRsvp) {
+    const body = document.getElementById("detail-body");
+    if (!body) return;
+    const state = ev.pinState || "available";
+    const flyer = ev.flyerUrl
+      ? `<img class="flyer-lg" src="${escapeAttr(ev.flyerUrl)}" alt="Flyer" />`
+      : "";
+    body.innerHTML = `
+      ${flyer}
+      <div class="card-badges">
+        <span class="badge-status ${state}">${escapeHtml(STATUS_LABEL[state] || state)}</span>
+        <span class="badge-cat">${escapeHtml(ev.category || "")}</span>
+      </div>
+      <h2>${escapeHtml(ev.title || "")}</h2>
+      <p class="card-meta">${escapeHtml(formatTimeRange(ev.startAt, ev.endAt))}</p>
+      <p class="card-place">${escapeHtml([ev.venue, ev.neighborhood].filter(Boolean).join(" · "))}</p>
+      ${ev.priceInfo ? `<p class="card-price">${escapeHtml(ev.priceInfo)}</p>` : ""}
+      ${ev.lateEntry ? `<p class="card-meta">Entrada tardia permitida</p>` : ""}
+      <p class="desc">${escapeHtml(ev.description || "Sem descrição.")}</p>
+      <form class="rsvp-form" id="rsvp-form">
+        <h3 style="margin:1rem 0 0.25rem;font-size:1rem">Confirmar presença</h3>
+        <label>Nome</label>
+        <input name="name" required autocomplete="name" />
+        <label>Email</label>
+        <input name="email" type="email" required autocomplete="email" />
+        <label>Telefone / WhatsApp</label>
+        <input name="phone" type="tel" required autocomplete="tel" />
+        <p class="rsvp-note">O organizador vai contactar-te com os dados de pagamento.</p>
+        <button type="submit" class="btn-primary">Confirmar presença</button>
+      </form>
+    `;
+    document.getElementById("detail-sheet")?.classList.remove("hidden");
+    const form = document.getElementById("rsvp-form");
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      await submitRsvp(ev.id, {
+        name: String(fd.get("name") || "").trim(),
+        email: String(fd.get("email") || "").trim(),
+        phone: String(fd.get("phone") || "").trim(),
+      });
+    });
+    if (focusRsvp) {
+      setTimeout(() => form?.querySelector("input[name=name]")?.focus(), 100);
+    }
+  }
+
+  function closeDetail() {
+    document.getElementById("detail-sheet")?.classList.add("hidden");
+  }
+
+  async function submitRsvp(eventId, fields) {
+    if (!API_BASE || API_BASE.includes("example.workers.dev")) {
+      toast("API ainda não está ligada. Tenta mais tarde.");
+      return;
+    }
+    try {
+      const res = await fetch(API_BASE + "/rsvp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId, ...fields }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "falhou");
+      toast(data.message || "Presença confirmada.");
+      closeDetail();
+      closeCard();
+    } catch (err) {
+      toast("Não foi possível confirmar. Tenta de novo.");
+      console.warn(err);
+    }
+  }
+
+  async function reportSelected() {
+    if (!selectedId) return;
+    const reason = window.prompt("Motivo do report (opcional):") || "";
+    if (!API_BASE || API_BASE.includes("example.workers.dev")) {
+      toast("API offline — report não enviado.");
+      return;
+    }
+    try {
+      await fetch(API_BASE + "/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetType: "event", targetId: selectedId, reason }),
+      });
+      toast("Report enviado. Obrigado.");
+    } catch {
+      toast("Falha ao enviar report.");
+    }
+  }
+
+  // ─── promo / safety ──────────────────────────────────────
+  function updatePromo() {
+    if (promoTimer) {
+      clearInterval(promoTimer);
+      promoTimer = null;
+    }
+    if (!promoSlots.length) {
+      // keep hidden until safety dismissed; then still hidden if no promo
+      const bar = document.getElementById("promo-bar");
+      if (bar && document.getElementById("safety-banner")?.classList.contains("hidden")) {
+        bar.classList.add("hidden");
+      }
+      return;
+    }
+    promoIndex = 0;
+    showPromoSlot();
+    promoTimer = setInterval(() => {
+      promoIndex = (promoIndex + 1) % promoSlots.length;
+      showPromoSlot();
+    }, PROMO_ROTATE_MS);
+  }
+
+  function showPromoSlot() {
+    const slot = promoSlots[promoIndex];
+    const bar = document.getElementById("promo-bar");
+    if (!slot || !bar) return;
+    if (!document.getElementById("safety-banner")?.classList.contains("hidden")) return;
+    document.getElementById("promo-title").textContent = slot.title || "Evento em destaque";
+    document.getElementById("promo-sub").textContent = "Toque para ver no mapa";
+    const thumb = document.getElementById("promo-thumb");
+    if (slot.flyerUrl) {
+      thumb.src = slot.flyerUrl;
+      thumb.classList.remove("hidden");
+    } else {
+      thumb.classList.add("hidden");
+    }
+    bar.classList.remove("hidden");
+  }
+
+  function startSafetyTimer() {
+    safetyTimer = setTimeout(hideSafety, SAFETY_MS);
+  }
+
+  function hideSafety() {
+    if (safetyTimer) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    document.getElementById("safety-banner")?.classList.add("hidden");
+    if (promoSlots.length) showPromoSlot();
+  }
+
+  function showSafety() {
+    document.getElementById("promo-bar")?.classList.add("hidden");
+    const s = document.getElementById("safety-banner");
+    s?.classList.remove("hidden");
+    if (safetyTimer) clearTimeout(safetyTimer);
+    safetyTimer = setTimeout(hideSafety, SAFETY_MS);
+  }
+
+  // ─── chrome helpers ──────────────────────────────────────
+  function openDrawer() {
+    document.getElementById("drawer")?.classList.remove("hidden");
+    document.getElementById("drawer-backdrop")?.classList.remove("hidden");
+    document.getElementById("drawer")?.setAttribute("aria-hidden", "false");
+  }
+  function closeDrawer() {
+    document.getElementById("drawer")?.classList.add("hidden");
+    document.getElementById("drawer-backdrop")?.classList.add("hidden");
+    document.getElementById("drawer")?.setAttribute("aria-hidden", "true");
+  }
+  function openPanel(id) {
+    closePanel("filters-panel");
+    closePanel("goto-panel");
+    const el = document.getElementById(id);
+    el?.classList.remove("hidden");
+    el?.setAttribute("aria-hidden", "false");
+  }
+  function closePanel(id) {
+    const el = document.getElementById(id);
+    el?.classList.add("hidden");
+    el?.setAttribute("aria-hidden", "true");
+  }
+  function openLightbox(src) {
+    const img = document.getElementById("lightbox-img");
+    if (img) img.src = src;
+    document.getElementById("lightbox")?.classList.remove("hidden");
+  }
+  function closeLightbox() {
+    document.getElementById("lightbox")?.classList.add("hidden");
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  function formatTimeRange(startAt, endAt) {
+    try {
+      const s = new Date(startAt);
+      const e = new Date(endAt);
+      const opts = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
+      return s.toLocaleString("pt-PT", opts) + " → " + e.toLocaleString("pt-PT", opts);
+    } catch {
+      return "";
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/'/g, "&#39;");
+  }
+})();
