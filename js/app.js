@@ -199,6 +199,7 @@
         openCard(ev);
       }
     });
+    $("anuncie-bar")?.addEventListener("click", onAnuncieBarClick);
 
     // chip exclusive groups
     bindChipGroup("filter-when", "when", "data-when");
@@ -605,15 +606,34 @@
       }
     }
     if (bar) {
-      bar.href = slide.href;
+      // Keep href in sync for middle-click / accessibility; click handler is source of truth
+      bar.setAttribute("href", slide.href);
+      bar.dataset.href = slide.href;
+      bar.dataset.external = slide.external ? "1" : "0";
       if (slide.external) {
-        bar.target = "_blank";
-        bar.rel = "noopener noreferrer";
+        bar.setAttribute("target", "_blank");
+        bar.setAttribute("rel", "noopener noreferrer");
       } else {
         bar.removeAttribute("target");
         bar.removeAttribute("rel");
       }
     }
+  }
+
+  function onAnuncieBarClick(e) {
+    const bar = e.currentTarget;
+    const href = bar.dataset.href || bar.getAttribute("href");
+    if (!href) return;
+    const external = bar.dataset.external === "1";
+    // Always navigate from current slide data (avoids stale default href=anunciar.html)
+    if (external) {
+      e.preventDefault();
+      window.open(href, "_blank", "noopener,noreferrer");
+    } else if (href !== bar.getAttribute("href")) {
+      e.preventDefault();
+      window.location.href = href;
+    }
+    // same-tab internal: let the <a> default work if href already matches
   }
 
   function startAnuncieRotate() {

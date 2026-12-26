@@ -652,15 +652,25 @@ a { color: var(--electric-2); }
   gap: 0.55rem;
   padding: 0.5rem 0.75rem;
   background: #0b1220;
-  border-top: 1px solid rgba(255,255,255,0.06);
+  border: none;
+  border-top: none;
   min-height: 52px;
   max-height: 64px;
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  text-decoration: none;
+  text-decoration: none !important;
   color: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.anuncie-bar:hover,
+.anuncie-bar:visited,
+.anuncie-bar:active,
+.anuncie-bar:focus {
+  text-decoration: none !important;
+  color: inherit;
+  outline: none;
 }
 .anuncie-logo {
   flex-shrink: 0;
@@ -669,6 +679,7 @@ a { color: var(--electric-2); }
   object-fit: contain;
   border-radius: 6px;
   background: #fff;
+  pointer-events: none;
 }
 .anuncie-msg {
   flex: 1;
@@ -681,6 +692,8 @@ a { color: var(--electric-2); }
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  text-decoration: none !important;
+  pointer-events: none;
 }
 
 /* Hide Leaflet attribution chrome (map still uses OSM tiles) */
