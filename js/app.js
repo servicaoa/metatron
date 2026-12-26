@@ -54,7 +54,11 @@
 
   // ─── boot ───────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", () => {
-    initMap();
+    try {
+      initMap();
+    } catch (err) {
+      console.error("Metatron map init failed", err);
+    }
     initUI();
     buildCategoryChips();
     buildGotoList();
