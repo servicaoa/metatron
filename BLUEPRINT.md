@@ -3,7 +3,7 @@
 Live map of events in Angola. Map is the product.
 
 **Live:** https://metatronangola.pages.dev  
-**Updated:** 2026-12-26 (UI polish · password reset · anunciar · migration 0002)
+**Updated:** 2026-12-27 (anuncie brand carousel · safety-first bottom slot)
 
 ## Documentation rule
 
@@ -80,14 +80,24 @@ Filters will use this list. Do not open “any category” without product appro
 - Large flyer, description, start–end, late-entry rule  
 - RSVP form → “O organizador vai contactar-te com os dados de pagamento”  
 
-### Promo bar
+### Promo bar (paid event highlight)
 
 - One paid slot at a time, 10–30s  
 - Mini flyer + short line → tap = fly to pin + open card  
+- When visible, **hides** the anuncie bar  
+
+### Anuncie bar (bottom strip — not the paid promo)
+
+- Shown after safety banner dismisses; hidden while paid promo is up  
+- Rotates every **20s** (`ANUNCIE_SLIDES` in `js/app.js`):  
+  - **Brand slides:** logo (36×36, `images/ads/`) + short phrase only — no ANUNCIE tag, no CTA button — tap whole bar → brand URL (new tab)  
+  - **Generic slides:** **ANUNCIE** tag + phrase + **Quero anunciar** → `anunciar.html`  
+- Current presentation brands: Búzios / La Casa de Ferro, Achados AO, Wakanda Training, Workers Dev (then organizer + business generics)  
+- Bar max-height **64px**; no top border  
 
 ### Safety
 
-- Safety banner (same mindset as Tem Gelo)  
+- Safety banner alone first (~10s or dismiss) — not stacked with anuncie  
 - Report event / report host  
 - Admin can hide, suspend, delete  
 
@@ -138,7 +148,8 @@ metatron/
 ├── images/
 │   ├── logo-wordmark.png
 │   ├── logo-mark.png
-│   └── logo-mark-white.png
+│   ├── logo-mark-white.png
+│   └── ads/                 # Anuncie brand logos (buzios, achados, wakanda, workersdev)
 └── worker/
     ├── index.js
     ├── wrangler.toml

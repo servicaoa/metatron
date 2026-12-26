@@ -41,7 +41,8 @@ New AI entry point: **[HANDOFF.md](./HANDOFF.md)**.
 3. Tap pin → card (flyer thumb, status, time, place) → **Confirmar presença** (name, email, phone).
 4. Host receives the lead and sends Multicaixa/bank details off-platform (v1).
 5. Paid promo strip rotates event flyers; tap flies to pin + opens card.
-6. Hosts register and can publish immediately (no pending gate). Admin moderates.
+6. Anuncie strip (after safety): brands rotate every 20s (logo + copy → brand URL); generics show ANUNCIE + Quero anunciar.
+7. Hosts register and can publish immediately (no pending gate). Admin moderates.
 
 ## Stack
 

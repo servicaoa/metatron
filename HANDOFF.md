@@ -1,6 +1,6 @@
 # Metatron — Handoff (read this first if you are a new AI)
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ## Free-tier continuity (mandatory)
 
@@ -29,7 +29,10 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 ## Current phase
 **Live / stable.** Deploy finish is done (migration 0002 applied remotely, Worker + Pages published, secrets in use). Catalog, host auth, admin, anunciar, password-reset, and PWA are live.
 
-**Artifacts-only (not live until Pages publish):** bottom-slot UX — safety alone first; anuncie after dismiss; 20s carousel: 4 brands (logo + Visitar URL) → organizer → business generic; anuncie hidden under paid promo. Files: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`.
+**Artifacts-only (not live until Pages publish):** bottom-slot UX:
+- Safety alone first (~10s); anuncie after dismiss; anuncie hidden under paid promo
+- Carousel 20s: 4 brands (logo + phrase, tap → brand URL) → generic organizer → generic business (ANUNCIE + Quero anunciar → anunciar.html)
+- Files: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
 
 **Next:** no other queued ops work. Wait for explicit product task. Do not re-run deploy steps unless something is broken.
 

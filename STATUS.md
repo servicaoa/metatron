@@ -1,6 +1,6 @@
 # Metatron — STATUS
 
-**Updated:** 2026-12-26
+**Updated:** 2026-12-27
 **Phase:** Live / stable — deploy finish verified
 
 > **Free-tier rule:** This file is the single source of truth for the next AI. Update it in the same change as any work. Sessions can end without warning.
@@ -37,9 +37,11 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
 No queued product work beyond the change below.
 
 **Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
-- Safety alone first; anuncie after dismiss; hidden under paid promo
-- Anuncie carousel 20s each: 4 brands (logo + Visitar → brand URL) → organizer → business generic
-- Logos: `images/ads/{buzios,achados,wakanda,workersdev}.*`; bar max-height 64px; logo 36×36
+- **Bottom slot:** safety alone first (~10s); then anuncie; anuncie hidden while paid `#promo-bar` is visible
+- **Anuncie carousel** (`ANUNCIE_SLIDES` in `js/app.js`, 20s each, loops):
+  1–4 brands (Búzios, Achados, Wakanda, Workers Dev) — logo 36×36 + phrase only; whole bar → brand URL (new tab)
+  5–6 generic organizer + business — **ANUNCIE** tag + phrase + **Quero anunciar** → `anunciar.html`
+- Bar max-height 64px, no border-top; logos in `images/ads/`
 - Touched: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
@@ -89,3 +91,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-26 | Cloudinary: switch to authenticated upload (no `upload_preset`); docs + deploy-path note (artifacts ≠ GitHub) |
 | 2026-12-26 | Bottom slot: safety-only first; anuncie after dismiss; 20s rotate organizer↔business; anuncie hidden under paid promo |
 | 2026-12-26 | Anuncie brand carousel: Búzios, Achados, Wakanda, Workers Dev (logo+URL) then generic; bar max 64px |
+| 2026-12-27 | Anuncie UX: brands = logo+phrase only (tap → brand URL); generic = ANUNCIE + Quero anunciar; no bar border |
