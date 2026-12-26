@@ -594,9 +594,14 @@
     const bar = document.getElementById("anuncie-bar");
     const msg = document.getElementById("anuncie-msg");
     const logo = document.getElementById("anuncie-logo");
+    const tag = document.getElementById("anuncie-tag");
+    const cta = document.getElementById("anuncie-cta");
+    const isBrand = !!slide.logo;
+
     if (msg) msg.textContent = slide.text;
+
     if (logo) {
-      if (slide.logo) {
+      if (isBrand) {
         logo.src = slide.logo;
         logo.alt = "";
         logo.classList.remove("hidden");
@@ -605,35 +610,34 @@
         logo.classList.add("hidden");
       }
     }
+
+    // Brands: logo + phrase only. Generic: ANUNCIE tag + Quero anunciar CTA.
+    if (tag) tag.classList.toggle("hidden", isBrand);
+    if (cta) {
+      cta.classList.toggle("hidden", isBrand);
+      cta.href = slide.href || "anunciar.html";
+    }
+
     if (bar) {
-      // Keep href in sync for middle-click / accessibility; click handler is source of truth
-      bar.setAttribute("href", slide.href);
       bar.dataset.href = slide.href;
       bar.dataset.external = slide.external ? "1" : "0";
-      if (slide.external) {
-        bar.setAttribute("target", "_blank");
-        bar.setAttribute("rel", "noopener noreferrer");
-      } else {
-        bar.removeAttribute("target");
-        bar.removeAttribute("rel");
-      }
+      bar.classList.toggle("is-brand", isBrand);
     }
   }
 
   function onAnuncieBarClick(e) {
+    // Let the CTA <a> handle its own navigation
+    if (e.target.closest && e.target.closest("#anuncie-cta")) return;
     const bar = e.currentTarget;
-    const href = bar.dataset.href || bar.getAttribute("href");
+    const href = bar.dataset.href;
     if (!href) return;
     const external = bar.dataset.external === "1";
-    // Always navigate from current slide data (avoids stale default href=anunciar.html)
     if (external) {
       e.preventDefault();
       window.open(href, "_blank", "noopener,noreferrer");
-    } else if (href !== bar.getAttribute("href")) {
-      e.preventDefault();
+    } else {
       window.location.href = href;
     }
-    // same-tab internal: let the <a> default work if href already matches
   }
 
   function startAnuncieRotate() {
