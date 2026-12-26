@@ -2,7 +2,7 @@
  * Network-first HTML; cache-first static assets; never cache API/catalog.
  * Aggressive updates: skipWaiting + clients.claim on activate.
  */
-const CACHE_VERSION = "metatron-v5-1-logos";
+const CACHE_VERSION = "metatron-v5-2-ui-fix";
 const STATIC_CACHE = CACHE_VERSION + "-static";
 const HTML_CACHE = CACHE_VERSION + "-html";
 
@@ -11,6 +11,7 @@ const PRECACHE = [
   "/index.html",
   "/host.html",
   "/admin.html",
+  "/anunciar.html",
   "/manifest.json",
   "/css/styles.css",
   "/css/host.css",

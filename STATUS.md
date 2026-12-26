@@ -66,3 +66,4 @@ grep -q "icon-192.png" /home/workdir/artifacts/metatron/manifest.json
 | 2026-12-26 | Logo refinement: transparent PNGs, electric wordmark, white mono, PWA icons regenerated |
 | 2026-12-26 | Docs: free-tier continuity rule (STATUS / HANDOFF / README / BLUEPRINT must stay current across AI chats) |
 | 2026-12-26 | UI polish: sidebars, map card, ANUNCIE, multi-price, password reset + anunciar page + migration 0002 |
+| 2026-12-26 | Fix map: bottom-slot layout, hide Leaflet attribution, SW cache v5-2, dynamic --bottom-h |

@@ -68,6 +68,8 @@
       if (document.visibilityState === "visible") loadCatalog();
     });
     startSafetyTimer();
+    syncBottomInset();
+    window.addEventListener("resize", syncBottomInset);
   });
 
   function initMap() {
@@ -86,18 +88,23 @@
       maxZoom: 19,
       attribution: "",
     }).addTo(map);
-    // Minimal OSM credit (license); kept tiny via CSS
-    const attr = L.control.attribution({ prefix: false, position: "bottomleft" });
-    attr.addAttribution('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>');
-    attr.addTo(map);
 
     markersLayer = L.layerGroup().addTo(map);
     map.on("click", () => closeCard());
-    map.on("move zoom", () => {
-      if (!selectedId) return;
-      const ev = allEvents.find((e) => e.id === selectedId);
-      if (ev) positionCardAbovePin(ev);
-    });
+    map.on("move", onMapMove);
+    map.on("zoom", onMapMove);
+  }
+
+  function onMapMove() {
+    if (!selectedId) return;
+    const ev = allEvents.find((e) => e.id === selectedId);
+    if (ev) positionCardAbovePin(ev);
+  }
+
+  function syncBottomInset() {
+    const slot = document.getElementById("bottom-slot");
+    const h = slot ? Math.max(slot.offsetHeight, 52) : 52;
+    document.documentElement.style.setProperty("--bottom-h", h + "px");
   }
 
   function initUI() {
@@ -577,6 +584,7 @@
     }
     document.getElementById("safety-banner")?.classList.add("hidden");
     if (promoSlots.length) showPromoSlot();
+    syncBottomInset();
   }
 
   function showSafety() {
@@ -585,6 +593,7 @@
     s?.classList.remove("hidden");
     if (safetyTimer) clearTimeout(safetyTimer);
     safetyTimer = setTimeout(hideSafety, SAFETY_MS);
+    syncBottomInset();
   }
 
   // ─── chrome helpers ──────────────────────────────────────

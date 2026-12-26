@@ -14,7 +14,7 @@
   --radius: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --topbar-h: 52px;
-  --bottom-h: 64px;
+  --bottom-h: 56px;
   --z-map: 1;
   --z-ui: 500;
   --z-panel: 800;
@@ -555,7 +555,12 @@ a { color: var(--electric-2); }
   position: fixed;
   left: 0; right: 0; bottom: 0;
   z-index: var(--z-ui);
-  min-height: var(--bottom-h);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.bottom-slot > * {
+  pointer-events: auto;
 }
 
 .safety-banner {
@@ -567,6 +572,12 @@ a { color: var(--electric-2); }
   color: #fecaca;
   font-size: 0.78rem;
   line-height: 1.35;
+  width: 100%;
+  box-sizing: border-box;
+}
+.safety-banner > div {
+  flex: 1;
+  min-width: 0;
 }
 .safety-banner strong { color: #fff; }
 .safety-banner button {
@@ -585,7 +596,9 @@ a { color: var(--electric-2); }
   padding: 0.55rem 0.75rem;
   background: linear-gradient(90deg, #1a1025, #0f172a);
   border-top: 1px solid rgba(168, 85, 247, 0.25);
-  min-height: var(--bottom-h);
+  min-height: 52px;
+  width: 100%;
+  box-sizing: border-box;
 }
 .promo-label {
   font-size: 0.65rem;
@@ -640,7 +653,9 @@ a { color: var(--electric-2); }
   padding: 0.5rem 0.75rem;
   background: #0b1220;
   border-top: 1px solid rgba(255,255,255,0.06);
-  min-height: 48px;
+  min-height: 52px;
+  width: 100%;
+  box-sizing: border-box;
 }
 .anuncie-tag {
   flex-shrink: 0;
@@ -659,6 +674,10 @@ a { color: var(--electric-2); }
   font-size: 0.78rem;
   color: var(--muted);
   line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .anuncie-cta {
   flex-shrink: 0;
@@ -672,18 +691,10 @@ a { color: var(--electric-2); }
   white-space: nowrap;
 }
 
+/* Hide Leaflet attribution chrome (map still uses OSM tiles) */
 .leaflet-control-attribution {
-  background: rgba(0,0,0,0.35) !important;
-  color: rgba(255,255,255,0.45) !important;
-  font-size: 9px !important;
-  padding: 0 4px !important;
-  margin: 0 !important;
-  max-width: 48px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: none !important;
 }
-.leaflet-control-attribution a { color: rgba(255,255,255,0.5) !important; }
 
 /* Toast */
 .toast {
