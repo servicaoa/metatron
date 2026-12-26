@@ -616,32 +616,50 @@
       toast("API offline — não é possível enviar flyer.");
       return;
     }
+    if (!token) {
+      toast("Sessão expirada — entra de novo.");
+      return;
+    }
     try {
+      toast("A carregar flyer…");
       const sign = await api("/upload/sign", { method: "POST", body: { folder: "metatron/flyers" } });
+      if (!sign.apiKey || !sign.signature || !sign.timestamp) {
+        throw new Error("cloudinary_not_configured");
+      }
+      // Authenticated upload — do NOT send upload_preset.
       const fd = new FormData();
       fd.append("file", file);
       fd.append("api_key", sign.apiKey);
-      fd.append("timestamp", sign.timestamp);
+      fd.append("timestamp", String(sign.timestamp));
       fd.append("signature", sign.signature);
-      fd.append("folder", sign.folder);
-      // preset is signed mode; Cloudinary may also accept upload_preset
-      if (sign.preset) fd.append("upload_preset", sign.preset);
+      fd.append("folder", sign.folder || "metatron/flyers");
 
       const cloud = sign.cloudName || (M.CLOUDINARY && M.CLOUDINARY.cloudName) || "wnsywpbl";
       const up = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, {
         method: "POST",
         body: fd,
       });
-      const result = await up.json();
-      if (!up.ok || !result.secure_url) throw new Error(result.error?.message || "upload_failed");
+      const result = await up.json().catch(() => ({}));
+      if (!up.ok || !result.secure_url) {
+        const detail =
+          (result.error && (result.error.message || result.error)) ||
+          "upload_failed_" + up.status;
+        throw new Error(String(detail));
+      }
       $("ev-flyer-url").value = result.secure_url;
       const prev = $("ev-flyer-preview");
       prev.src = result.secure_url;
       prev.classList.remove("hidden");
       toast("Flyer carregado");
     } catch (err) {
-      console.warn(err);
-      toast("Falha no upload do flyer");
+      console.warn("flyer upload", err);
+      const msg = (err && err.message) || "";
+      if (msg === "unauthorized" || err.status === 401) toast("Sessão expirada — entra de novo.");
+      else if (msg === "cloudinary_not_configured")
+        toast("Cloudinary não configurado no Worker (secrets em falta).");
+      else if (/signature|Invalid/i.test(msg)) toast("Assinatura Cloudinary inválida — redeploy Worker.");
+      else if (msg && msg.length < 80) toast("Flyer: " + msg);
+      else toast("Falha no upload do flyer");
     }
   }
 

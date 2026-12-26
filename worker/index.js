@@ -908,17 +908,19 @@ async function handleReport(request, env) {
 async function handleUploadSign(request, env) {
   await bearerHost(request, env);
 
-  const cloud = env.CLOUDINARY_CLOUD_NAME || "wnsywpbl";
-  const apiKey = env.CLOUDINARY_API_KEY;
-  const apiSecret = env.CLOUDINARY_API_SECRET;
+  const cloud = String(env.CLOUDINARY_CLOUD_NAME || "wnsywpbl").trim();
+  const apiKey = String(env.CLOUDINARY_API_KEY || "").trim();
+  const apiSecret = String(env.CLOUDINARY_API_SECRET || "").trim();
   if (!apiKey || !apiSecret) {
     return json({ error: "cloudinary_not_configured" }, 503);
   }
 
   const body = await readJson(request);
-  const folder = (body && body.folder) || "metatron/flyers";
+  const folder = String((body && body.folder) || "metatron/flyers").trim();
   const timestamp = Math.floor(Date.now() / 1000);
 
+  // Authenticated browser upload — no upload_preset (avoids signed-preset mismatches).
+  // Sign only params the client sends (except file + api_key), alpha-sorted, then secret.
   const toSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
   const enc = new TextEncoder();
   const digest = await crypto.subtle.digest("SHA-1", enc.encode(toSign));
@@ -932,7 +934,6 @@ async function handleUploadSign(request, env) {
     timestamp,
     signature,
     folder,
-    preset: "metatron_signed",
   });
 }
 
