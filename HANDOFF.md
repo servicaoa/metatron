@@ -16,7 +16,8 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 
 ## Current phase
 **Phase 5 complete.** PWA (SW, manifest, install) + docs.
-**Next:** Deploy — D1 + Worker secrets + Pages + set real `API_BASE`.
+**Worker live:** `https://metatron-api.antilopesao.workers.dev`
+**Next:** Finish secrets, ensure **remote** D1 migration, Pages, push `API_BASE`.
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.

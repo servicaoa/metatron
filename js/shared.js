@@ -24,7 +24,7 @@
   };
 
   /** Worker origin — set real URL after first deploy */
-  const API_BASE = "https://metatron-api.example.workers.dev";
+  const API_BASE = "https://metatron-api.antilopesao.workers.dev";
 
   const CLOUDINARY = {
     cloudName: "wnsywpbl",

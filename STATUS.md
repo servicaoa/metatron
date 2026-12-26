@@ -1,7 +1,7 @@
 # Metatron — STATUS
 
 **Updated:** 2026-12-26  
-**Phase:** 5 complete → next is deploy (Pages + Worker + D1)
+**Phase:** 5 complete · Worker live → finish secrets + remote D1 migration + Pages + API_BASE committed
 
 ## One-liner
 PWA ready: service worker (network-first HTML, never cache API), manifest icons, install from drawer (native + iOS guided sheet). Admin + map + host shells from prior phases.
@@ -20,7 +20,12 @@ PWA ready: service worker (network-first HTML, never cache API), manifest icons,
 ## In progress
 - Nothing
 
-## Next task (Deploy)
+## Live endpoints
+- Worker: `https://metatron-api.antilopesao.workers.dev` (`/health` → hasDb:true)
+- D1 id: `99a94a97-f99a-474b-8f6a-e94d7416975a` · binding `DB` · name `metatron`
+
+## Next task (Deploy finish)
+
 1. Create D1 database; uncomment binding in `worker/wrangler.toml`; run migration
 2. Set Worker secrets: `ADMIN_PASSWORD`, Cloudinary API Secret (and Key if not already)
 3. `wrangler deploy` Worker → set real `API_BASE` in `js/shared.js`
