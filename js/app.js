@@ -10,9 +10,50 @@
   const SAFETY_MS = 10000;
   const PROMO_ROTATE_MS = 12000;
   const ANUNCIE_ROTATE_MS = 20000;
-  const ANUNCIE_MSGS = [
-    "Organizador? Destaque o seu evento no mapa e ganhe mais visibilidade.",
-    "Você tem um negócio? Coloque a sua marca aqui — lojas, serviços, entregas. Quem procura festas em Angola já está a ver este espaço.",
+  /** Brand slides first, then generic organizer + business. Each 20s. */
+  const ANUNCIE_SLIDES = [
+    {
+      logo: "images/ads/buzios.jpg",
+      text: "La Casa de Ferro — ginásio + natação (piscina aquecida) · Benfica / Kifica",
+      href: "https://www.buzioshealthclub.com/",
+      cta: "Visitar",
+      external: true,
+    },
+    {
+      logo: "images/ads/achados.jpeg",
+      text: "Achados AO — plataforma angolana de perdidos e achados",
+      href: "https://achados.ao/",
+      cta: "Visitar",
+      external: true,
+    },
+    {
+      logo: "images/ads/wakanda.jpg",
+      text: "Wakanda Training — CrossFit, Hyrox, musculação · Benfica, Luanda",
+      href: "https://wakandatraining.com/",
+      cta: "Visitar",
+      external: true,
+    },
+    {
+      logo: "images/ads/workersdev.png",
+      text: "Workers Dev — precisa de um website? Já estamos a criar o seu",
+      href: "https://workersdevangola.pages.dev/",
+      cta: "Visitar",
+      external: true,
+    },
+    {
+      logo: null,
+      text: "Organizador? Destaque o seu evento no mapa e ganhe mais visibilidade.",
+      href: "anunciar.html",
+      cta: "Quero anunciar",
+      external: false,
+    },
+    {
+      logo: null,
+      text: "Você tem um negócio? Coloque a sua marca aqui — lojas, serviços, entregas. Quem procura festas em Angola já está a ver este espaço.",
+      href: "anunciar.html",
+      cta: "Quero anunciar",
+      external: false,
+    },
   ];
 
   const ANGOLA_BOUNDS = [
@@ -552,16 +593,42 @@
     return p && !p.classList.contains("hidden");
   }
 
-  function applyAnuncieMessage() {
-    const el = document.getElementById("anuncie-msg");
-    if (el) el.textContent = ANUNCIE_MSGS[anuncieIndex % ANUNCIE_MSGS.length];
+  function applyAnuncieSlide() {
+    const slide = ANUNCIE_SLIDES[anuncieIndex % ANUNCIE_SLIDES.length];
+    if (!slide) return;
+    const msg = document.getElementById("anuncie-msg");
+    const logo = document.getElementById("anuncie-logo");
+    const cta = document.getElementById("anuncie-cta");
+    if (msg) msg.textContent = slide.text;
+    if (logo) {
+      if (slide.logo) {
+        logo.src = slide.logo;
+        logo.alt = "";
+        logo.classList.remove("hidden");
+      } else {
+        logo.removeAttribute("src");
+        logo.classList.add("hidden");
+      }
+    }
+    if (cta) {
+      cta.href = slide.href;
+      cta.textContent = slide.cta;
+      if (slide.external) {
+        cta.target = "_blank";
+        cta.rel = "noopener noreferrer";
+      } else {
+        cta.removeAttribute("target");
+        cta.removeAttribute("rel");
+      }
+    }
   }
 
   function startAnuncieRotate() {
     if (anuncieTimer) return;
     anuncieTimer = setInterval(() => {
-      anuncieIndex = (anuncieIndex + 1) % ANUNCIE_MSGS.length;
-      applyAnuncieMessage();
+      anuncieIndex = (anuncieIndex + 1) % ANUNCIE_SLIDES.length;
+      applyAnuncieSlide();
+      syncBottomInset();
     }, ANUNCIE_ROTATE_MS);
   }
 
@@ -585,7 +652,7 @@
     }
     const bar = document.getElementById("anuncie-bar");
     if (!bar) return;
-    applyAnuncieMessage();
+    applyAnuncieSlide();
     bar.classList.remove("hidden");
     startAnuncieRotate();
     syncBottomInset();

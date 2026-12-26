@@ -37,10 +37,10 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
 No queued product work beyond the change below.
 
 **Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
-- Safety alone first (`#anuncie-bar` starts `hidden`)
-- After safety dismisses → anuncie; rotates every 20s organizer ↔ business copy
-- Anuncie hidden while paid `#promo-bar` is visible
-- Touched: `index.html`, `js/app.js`
+- Safety alone first; anuncie after dismiss; hidden under paid promo
+- Anuncie carousel 20s each: 4 brands (logo + Visitar → brand URL) → organizer → business generic
+- Logos: `images/ads/{buzios,achados,wakanda,workersdev}.*`; bar max-height 64px; logo 36×36
+- Touched: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
 
@@ -88,3 +88,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-26 | **Docs correction:** deploy finish (migration 0002 + Worker + Pages) confirmed live; removed from “next” |
 | 2026-12-26 | Cloudinary: switch to authenticated upload (no `upload_preset`); docs + deploy-path note (artifacts ≠ GitHub) |
 | 2026-12-26 | Bottom slot: safety-only first; anuncie after dismiss; 20s rotate organizer↔business; anuncie hidden under paid promo |
+| 2026-12-26 | Anuncie brand carousel: Búzios, Achados, Wakanda, Workers Dev (logo+URL) then generic; bar max 64px |
