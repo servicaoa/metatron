@@ -10,7 +10,7 @@ preview_urls = true
 [[d1_databases]]
 binding = "DB"
 database_name = "metatron"
-database_id = "REPLACE_AFTER_CREATE"
+database_id = "99a94a97-f99a-474b-8f6a-e94d7416975a"
 migrations_dir = "migrations"
 
 # Secrets (set after deploy; never commit values):
