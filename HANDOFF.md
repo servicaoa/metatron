@@ -1,6 +1,6 @@
 # Metatron — Handoff (read this first if you are a new AI)
 
-**Last updated:** 2026-12-27 (Angola-tighter map bounds + minZoom 6 / fit maxZoom 7; noWrap revert)
+**Last updated:** 2026-12-27 (ended events off public map; Angola-tighter bounds; noWrap revert)
 
 ## Free-tier continuity (mandatory)
 
@@ -37,7 +37,8 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - Apply: `npx wrangler d1 execute metatron --remote --file=seed-ticket-ao.sql` (from deploy machine)
 - Remove: `DELETE FROM events WHERE host_id = 'h_ticket_ao_import';` + host row + `catalog_cache`
 
-**Artifacts-only (not live until GitHub copy + Pages publish):**
+**Artifacts-only (not live until GitHub copy + Worker deploy + Pages):**
+- **Ended events leave the public map:** as soon as `now > end_at`, event is excluded from `/catalog` and promo. Server: `rebuildCatalog` (`e.end_at > now`) + `filterCatalogForPublic` on serve (stale cache safe). Client: `loadCatalog` + `passesFilters`. Host portal + admin keep full history.
 - Bottom-slot UX: safety alone first (~10s); anuncie after dismiss; anuncie hidden under paid promo
 - Carousel 20s: 4 brands (logo + phrase, tap → brand URL) → generic organizer → generic business (ANUNCIE + Quero anunciar → anunciar.html)
 - **Live viewers:** top-bar under event count — `espectadores ao vivo: N` (deterministic 21–252 from 10-min UTC window; identical for all visitors in the same window). Shown after catalog success; hidden on offline/API error.
@@ -48,9 +49,9 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - **UI chrome z-fix:** `--z-ui: 1200` (above Leaflet marker/popup panes), `isolation: isolate` on `.map-root`, map-loading z=2, `map.invalidateSize` after init
 - **SW cache:** `metatron-v5-3-zfix` (bump forces clients off stale mixed HTML/CSS)
 - **Desktop map zoom:** reposition card only on moveend/zoomend; floating card hidden while detail sheet open (≥900px). Tile `noWrap`/`bounds` **reverted**. **Angola focus:** tighter `ANGOLA_BOUNDS`, `minZoom: 6`, `fitBounds` `{ maxZoom: 7, padding: 24 }`; `MAP_MAX_BOUNDS` a bit outside country + viscosity 0.6.
-- Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
+- Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`, `worker/index.js`
 
-**Next:** (1) optionally apply `seed-ticket-ao.sql` to live D1, (2) publish the artifacts UI list above. Do not re-run Worker deploy unless something is broken.
+**Next:** (1) deploy Worker (`cd worker && npx wrangler deploy`) so catalog filter is live, (2) publish Pages for client filter, (3) optionally apply `seed-ticket-ao.sql` to live D1.
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.

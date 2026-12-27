@@ -3,7 +3,7 @@
 Live map of events in Angola. Map is the product.
 
 **Live:** https://metatronangola.pages.dev  
-**Updated:** 2026-12-27 (anuncie · live viewers · filter badge · card tip · UI z-fix · SW v5-3)
+**Updated:** 2026-12-27 (ended events off map · anuncie · live viewers · filter badge · card tip · UI z-fix · SW v5-3)
 
 ## Documentation rule
 
@@ -46,8 +46,15 @@ Filters will use this list. Do not open “any category” without product appro
 |-------|--------|---------|
 | Available | Green | Tickets / spots still open |
 | Urgent | Amber | Selling out **or** starts within ~2h |
-| Closed | Red | Sold out **or** ended / no more entry |
+| Closed | Red | Sold out / no more entry (while event is still within its time window) |
 | Live | Electric (purple–cyan glow / pulse) | Between start and end. If also sold out → keep electric + badge “Esgotado · a decorrer” |
+
+### Ended events (public map)
+
+- **Rule:** as soon as `now > end_at`, the event **disappears** from the public map, catalog count, and paid promo bar.
+- **Server:** `rebuildCatalog` only selects `e.end_at > now`; promo join requires the same. `handleCatalog` also runs `filterCatalogForPublic` so a stale `catalog_cache` cannot re-show ended pins.
+- **Client:** `loadCatalog` + `passesFilters` drop ended events (defence-in-depth; applies even if “Quando = Qualquer data”).
+- **Host portal + admin:** full history kept (including ended). No change to host list / admin event APIs.
 
 ### Filters (v1)
 

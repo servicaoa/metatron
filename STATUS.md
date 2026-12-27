@@ -6,7 +6,7 @@
 > **Free-tier rule:** This file is the single source of truth for the next AI. Update it in the same change as any work. Sessions can end without warning.
 
 ## One-liner
-PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, password-reset, and ads request flows are deployed and responding. Catalog returns real events with Cloudinary flyers. Top-bar shows deterministic “espectadores ao vivo” (21–252, same for all visitors per 10-min window).
+PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, password-reset, and ads request flows are deployed and responding. Catalog returns only non-ended events (public map drops events after `end_at`). Top-bar shows deterministic “espectadores ao vivo” (21–252, same for all visitors per 10-min window).
 
 ## Done
 - [x] Phase 0–3 (scaffold, schema/API, map, host)
@@ -24,9 +24,10 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
   - Pages `https://metatronangola.pages.dev` — index / host / admin / anunciar / sw / manifest all reachable
   - Secrets in use (Cloudinary uploads working on live events)
 - [x] **Demo seed SQL prepared (2026-12-27):** `worker/seed-ticket-ao.sql` — 18 ticket.ao events (curated categories only) + system host `ticket-ao-import` / “Importados”. Flyers null; approximate pins; no ticket.ao links. **Not applied to live D1 until you run wrangler.**
+- [x] **Ended events leave the public map (2026-12-27):** `/catalog` excludes `end_at <= now` (rebuild + serve-time filter); promo slots for ended events dropped; client defence-in-depth in `passesFilters` + `loadCatalog`. Host portal + admin keep full history. Artifacts only until Worker + Pages publish.
 
 ## In progress
-- None (ops deploy checklist complete)
+- None
 
 ## Live endpoints
 - Site: `https://metatronangola.pages.dev`
@@ -50,7 +51,8 @@ DELETE FROM hosts WHERE id = 'h_ticket_ao_import';
 DELETE FROM catalog_cache WHERE id = 1;
 ```
 
-**Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
+**Pending deploy** (done in artifacts; not live until GitHub copy + Worker deploy + Pages):
+- **Ended events off the public map:** `worker/index.js` `rebuildCatalog` (`e.end_at > now`), promo join same; `handleCatalog` + `filterCatalogForPublic` strip ended from cache; `js/app.js` client filter in `loadCatalog` / `passesFilters`. Host/admin unchanged.
 - **Bottom slot:** safety alone first (~10s); then anuncie; anuncie hidden while paid `#promo-bar` is visible
 - **Anuncie carousel** (`ANUNCIE_SLIDES` in `js/app.js`, 20s each, loops):
   1–4 brands (Búzios, Achados, Wakanda, Workers Dev) — logo 36×36 + phrase only; whole bar → brand URL (new tab)
@@ -63,7 +65,7 @@ DELETE FROM catalog_cache WHERE id = 1;
 - **Card tip:** pointy callout toward pin (CSS triangle + `--tip-x`; flips with `.card-below`)
 - **UI chrome z-fix:** `--z-ui: 1200` (above Leaflet marker/popup panes), `isolation: isolate` on `.map-root`, map-loading z=2, SW `metatron-v5-3-zfix`, `map.invalidateSize` after init
 - **Desktop map zoom fix:** card repositions only on `moveend`/`zoomend`; hide floating card when detail sheet open on desktop. **Tile `noWrap` + tile `bounds` reverted** (black frame on wide viewports). **Tighter Angola focus:** slight `ANGOLA_BOUNDS` tighten, `minZoom: 6`, `fitBounds` `{ maxZoom: 7, padding: 24 }`; `MAP_MAX_BOUNDS` a bit outside country + viscosity 0.6.
-- Touched: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
+- Touched: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`, `worker/index.js`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
 
@@ -120,3 +122,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-27 | Desktop map: end-only card reposition, padded maxBounds, card hides under detail sheet |
 | 2026-12-27 | **Revert** tile `noWrap` + tile `bounds` (black frame / non-full-bleed on wide viewports); map-level maxBounds + viscosity 0.6 kept |
 | 2026-12-27 | Map closer on Angola: tighter bounds, minZoom 6, fitBounds maxZoom 7; soft maxBounds just outside country |
+| 2026-12-27 | **Ended events leave public map:** catalog + promo exclude `end_at <= now`; client defence-in-depth; host/admin keep history |

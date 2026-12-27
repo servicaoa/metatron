@@ -307,16 +307,33 @@ function publicEvent(row) {
   };
 }
 
+/** Public map only shows events that have not ended (now <= end_at). Host/admin keep full history. */
+function filterCatalogForPublic(payload, nowMs = Date.now()) {
+  if (!payload || typeof payload !== "object") return payload;
+  const events = Array.isArray(payload.events) ? payload.events : [];
+  const live = events.filter((ev) => {
+    const end = Date.parse(ev.endAt);
+    return Number.isFinite(end) && end >= nowMs;
+  });
+  const liveIds = new Set(live.map((e) => e.id));
+  const promo = Array.isArray(payload.promo)
+    ? payload.promo.filter((p) => p && liveIds.has(p.eventId))
+    : [];
+  return { ...payload, events: live, promo };
+}
+
 async function rebuildCatalog(env) {
   const db = requireDb(env);
+  const now = nowIso();
   const rows = await db
     .prepare(
       `SELECT e.*, h.name AS host_name
        FROM events e
        JOIN hosts h ON h.id = e.host_id
-       WHERE e.hidden = 0 AND h.status = 'active'
+       WHERE e.hidden = 0 AND h.status = 'active' AND e.end_at > ?
        ORDER BY e.start_at ASC`
     )
+    .bind(now)
     .all();
 
   const events = (rows.results || []).map(publicEvent);
@@ -326,11 +343,11 @@ async function rebuildCatalog(env) {
       `SELECT p.*, e.title, e.flyer_url, e.lat, e.lng
        FROM promo_slots p
        JOIN events e ON e.id = p.event_id
-       WHERE p.active = 1 AND p.ends_at > ?
+       WHERE p.active = 1 AND p.ends_at > ? AND e.end_at > ? AND e.hidden = 0
        ORDER BY p.priority DESC, p.starts_at ASC
        LIMIT 20`
     )
-    .bind(nowIso())
+    .bind(now, now)
     .all();
 
   let texts = {};
@@ -344,7 +361,7 @@ async function rebuildCatalog(env) {
   }
 
   const payload = {
-    updatedAt: nowIso(),
+    updatedAt: now,
     events,
     promo: (promo.results || []).map((p) => ({
       id: p.id,
@@ -376,13 +393,14 @@ async function handleCatalog(env) {
   const row = await db.prepare("SELECT payload, updated_at FROM catalog_cache WHERE id = 1").first();
   if (row && row.payload) {
     try {
-      return json(JSON.parse(row.payload));
+      // Drop events that ended after the cache was written (and their promo slots).
+      return json(filterCatalogForPublic(JSON.parse(row.payload)));
     } catch {
       /* rebuild */
     }
   }
   const payload = await rebuildCatalog(env);
-  return json(payload);
+  return json(filterCatalogForPublic(payload));
 }
 
 async function handleRegister(request, env) {

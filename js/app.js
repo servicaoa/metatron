@@ -392,10 +392,26 @@
       const res = await fetch(CATALOG_URL, { cache: "no-store" });
       if (!res.ok) throw new Error("catalog " + res.status);
       const data = await res.json();
-      if (data.updatedAt && data.updatedAt === lastUpdatedAt && catalogLoadedOnce) return;
+      const now = Date.now();
+      // Defence-in-depth: never keep ended events/promo on the public map.
+      // Always re-filter: server may strip ended events without changing updatedAt.
+      const nextEvents = (Array.isArray(data.events) ? data.events : []).filter((ev) => {
+        const end = Date.parse(ev.endAt);
+        return Number.isFinite(end) && end >= now;
+      });
+      const liveIds = new Set(nextEvents.map((e) => e.id));
+      const nextPromo = (Array.isArray(data.promo) ? data.promo : []).filter(
+        (p) => p && liveIds.has(p.eventId)
+      );
+      const sameStamp = data.updatedAt && data.updatedAt === lastUpdatedAt && catalogLoadedOnce;
+      const sameLen =
+        sameStamp &&
+        nextEvents.length === allEvents.length &&
+        nextPromo.length === promoSlots.length;
+      if (sameLen) return;
       lastUpdatedAt = data.updatedAt || null;
-      allEvents = Array.isArray(data.events) ? data.events : [];
-      promoSlots = Array.isArray(data.promo) ? data.promo : [];
+      allEvents = nextEvents;
+      promoSlots = nextPromo;
       catalogLoadedOnce = true;
       showLiveViewers(true);
       renderMarkers();
@@ -436,6 +452,9 @@
     const start = Date.parse(ev.startAt);
     const end = Date.parse(ev.endAt);
     const state = ev.pinState || "available";
+
+    // Public map: ended events never appear (server also filters; this is defence-in-depth).
+    if (!Number.isFinite(end) || end < now) return false;
 
     if (filters.state !== "any" && state !== filters.state) return false;
     if (filters.lateOnly && !ev.lateEntry) return false;

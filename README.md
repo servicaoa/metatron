@@ -71,4 +71,6 @@ Sibling project at `../temgelo/`. Same architectural patterns (static + Worker +
 
 See **STATUS.md**. App is **live / stable** on Pages + Worker + D1.
 
-**Artifacts may be ahead of live.** Pending Pages publish (copy from this folder → GitHub → Pages) is listed in **STATUS.md** (live viewers, filter badge, card tip, host login flash fix, UI z-index / SW v5-3, anuncie carousel, etc.). After publish: hard-refresh; if UI chrome is missing, unregister the service worker and reload.
+**Artifacts may be ahead of live.** Pending deploy (copy from this folder → GitHub → Worker deploy + Pages) is listed in **STATUS.md** (ended events off public map, live viewers, filter badge, card tip, host login flash fix, UI z-index / SW v5-3, anuncie carousel, etc.). After publish: hard-refresh; if UI chrome is missing, unregister the service worker and reload.
+
+**Product rule (2026-12-27):** when an event’s `end_at` is in the past, it disappears from the public map, event count, and paid promo. Host portal and admin keep full history.
