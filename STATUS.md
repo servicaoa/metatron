@@ -20,6 +20,9 @@ PWA on Cloudflare Pages + Worker + D1. Map pins are **all purple**; **live** eve
 ## In progress
 - None in artifacts
 
+## Hotfix (2026-12-27 evening)
+- **Stale pinState on live events:** catalog cache baked pinState at rebuild; Domingos event was within start/end but stayed `available`. Fixed: Worker `filterCatalogForPublic` re-derives pinState on every serve; client `derivePinStateClient` + pinSig so poll re-renders when an event flips to live. Legend updated for purple pins. SW `metatron-v5-5-livepin`. **Still needs Pages + Worker deploy.**
+
 ## Live endpoints
 - Site: `https://metatronangola.pages.dev`
 - Worker: `https://metatron-api.antilopesao.workers.dev` (`/health` → hasDb:true)

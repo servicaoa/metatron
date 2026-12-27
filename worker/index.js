@@ -344,10 +344,23 @@ function publicEvent(row, opts = {}) {
 function filterCatalogForPublic(payload, nowMs = Date.now()) {
   if (!payload || typeof payload !== "object") return payload;
   const events = Array.isArray(payload.events) ? payload.events : [];
-  const live = events.filter((ev) => {
-    const end = Date.parse(ev.endAt);
-    return Number.isFinite(end) && end >= nowMs;
-  });
+  // Drop ended + refresh pinState at serve time (cache may be hours old; live must track the clock).
+  const live = events
+    .filter((ev) => {
+      const end = Date.parse(ev.endAt);
+      return Number.isFinite(end) && end >= nowMs;
+    })
+    .map((ev) => {
+      const pinState = derivePinState(
+        {
+          start_at: ev.startAt,
+          end_at: ev.endAt,
+          ticket_status: ev.ticketStatus,
+        },
+        nowMs
+      );
+      return pinState === ev.pinState ? ev : { ...ev, pinState };
+    });
   const liveIds = new Set(live.map((e) => e.id));
   const promo = Array.isArray(payload.promo)
     ? payload.promo.filter((p) => p && liveIds.has(p.eventId))

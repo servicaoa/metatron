@@ -80,6 +80,22 @@
     closed: "Bilhetes esgotados",
   };
 
+  /** Client-side pinState — defence when catalog cache was built hours ago. */
+  function derivePinStateClient(ev, now = Date.now()) {
+    const start = Date.parse(ev.startAt);
+    const end = Date.parse(ev.endAt);
+    if (Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end) {
+      return "live";
+    }
+    if (ev.ticketStatus === "sold_out") return "closed";
+    if (ev.ticketStatus === "urgent") return "urgent";
+    if (Number.isFinite(start) && start - now <= 2 * 60 * 60 * 1000 && start > now) {
+      return "urgent";
+    }
+    if (Number.isFinite(end) && now > end) return "closed";
+    return "available";
+  }
+
   let map;
   let markersLayer;
   let allEvents = [];
@@ -411,22 +427,32 @@
       if (!res.ok) throw new Error("catalog " + res.status);
       const data = await res.json();
       const now = Date.now();
-      // Defence-in-depth: never keep ended events/promo on the public map.
-      // Always re-filter: server may strip ended events without changing updatedAt.
-      const nextEvents = (Array.isArray(data.events) ? data.events : []).filter((ev) => {
-        const end = Date.parse(ev.endAt);
-        return Number.isFinite(end) && end >= now;
-      });
+      // Defence-in-depth: drop ended events and re-derive pinState (cache is not clock-aware).
+      const nextEvents = (Array.isArray(data.events) ? data.events : [])
+        .filter((ev) => {
+          const end = Date.parse(ev.endAt);
+          return Number.isFinite(end) && end >= now;
+        })
+        .map((ev) => ({
+          ...ev,
+          pinState: derivePinStateClient(ev, now),
+        }));
       const liveIds = new Set(nextEvents.map((e) => e.id));
       const nextPromo = (Array.isArray(data.promo) ? data.promo : []).filter(
         (p) => p && liveIds.has(p.eventId)
       );
+      const pinSig = (list) =>
+        list
+          .map((e) => e.id + ":" + (e.pinState || "") + ":" + (e.glowTier ?? ""))
+          .sort()
+          .join("|");
       const sameStamp = data.updatedAt && data.updatedAt === lastUpdatedAt && catalogLoadedOnce;
-      const sameLen =
+      const sameShape =
         sameStamp &&
         nextEvents.length === allEvents.length &&
-        nextPromo.length === promoSlots.length;
-      if (sameLen) return;
+        nextPromo.length === promoSlots.length &&
+        pinSig(nextEvents) === pinSig(allEvents);
+      if (sameShape) return;
       lastUpdatedAt = data.updatedAt || null;
       allEvents = nextEvents;
       promoSlots = nextPromo;
@@ -434,6 +460,14 @@
       showLiveViewers(true);
       renderMarkers();
       updatePromo();
+      // Keep open card/detail badges in sync when event flips to live
+      if (selectedId) {
+        const sel = allEvents.find((e) => e.id === selectedId);
+        if (sel) {
+          const card = document.getElementById("event-card");
+          if (card && !card.classList.contains("hidden")) openCard(sel);
+        }
+      }
     } catch (err) {
       console.warn("catalog load failed", err);
       if (!catalogLoadedOnce) {
