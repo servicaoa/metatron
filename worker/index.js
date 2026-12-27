@@ -284,8 +284,31 @@ function derivePinState(ev, now = Date.now()) {
   return "available";
 }
 
-function publicEvent(row) {
-  return {
+/** Coarse public glow only — never expose raw RSVP counts. */
+function glowTierFromCount(n) {
+  const c = Number(n) || 0;
+  if (c >= 15) return 2;
+  if (c >= 5) return 1;
+  return 0;
+}
+
+/**
+ * @param {object} row
+ * @param {{ forHost?: boolean }} [opts]
+ * forHost: always include inventory fields for the owner.
+ * public: ticketsAvailable only when show_ticket_count; glowTier from rsvp_count when present.
+ */
+function publicEvent(row, opts = {}) {
+  const forHost = Boolean(opts.forHost);
+  const showCount = Boolean(row.show_ticket_count);
+  const rawTickets =
+    row.tickets_available != null && row.tickets_available !== ""
+      ? Number(row.tickets_available)
+      : null;
+  const ticketsAvailable =
+    rawTickets != null && Number.isFinite(rawTickets) ? Math.max(0, Math.floor(rawTickets)) : null;
+
+  const out = {
     id: row.id,
     title: row.title,
     category: row.category,
@@ -304,7 +327,17 @@ function publicEvent(row) {
     contactPhone: row.contact_phone || null,
     pinState: derivePinState(row),
     hostName: row.host_name || null,
+    glowTier: glowTierFromCount(row.rsvp_count),
   };
+
+  if (forHost) {
+    out.ticketsAvailable = ticketsAvailable;
+    out.showTicketCount = showCount;
+  } else if (showCount && ticketsAvailable != null) {
+    out.ticketsAvailable = ticketsAvailable;
+  }
+
+  return out;
 }
 
 /** Public map only shows events that have not ended (now <= end_at). Host/admin keep full history. */
@@ -327,7 +360,8 @@ async function rebuildCatalog(env) {
   const now = nowIso();
   const rows = await db
     .prepare(
-      `SELECT e.*, h.name AS host_name
+      `SELECT e.*, h.name AS host_name,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id) AS rsvp_count
        FROM events e
        JOIN hosts h ON h.id = e.host_id
        WHERE e.hidden = 0 AND h.status = 'active' AND e.end_at > ?
@@ -336,7 +370,7 @@ async function rebuildCatalog(env) {
     .bind(now)
     .all();
 
-  const events = (rows.results || []).map(publicEvent);
+  const events = (rows.results || []).map((row) => publicEvent(row));
 
   const promo = await db
     .prepare(
@@ -693,17 +727,42 @@ function validateEventBody(body, partial = false) {
   if (body.ticketStatus != null && !["available", "urgent", "sold_out"].includes(body.ticketStatus)) {
     errors.push("ticket_status");
   }
+  if (body.ticketsAvailable != null && body.ticketsAvailable !== "") {
+    const n = Number(body.ticketsAvailable);
+    if (!Number.isFinite(n) || n < 0 || Math.floor(n) !== n) errors.push("tickets_available");
+  }
   return errors;
+}
+
+function parseTicketsAvailable(body, existing) {
+  if (body.ticketsAvailable === null || body.ticketsAvailable === "") return null;
+  if (body.ticketsAvailable != null) {
+    const n = Number(body.ticketsAvailable);
+    if (!Number.isFinite(n) || n < 0) return existing != null ? existing : null;
+    return Math.floor(n);
+  }
+  return existing != null ? existing : null;
+}
+
+function parseShowTicketCount(body, existing) {
+  if (body.showTicketCount != null) return body.showTicketCount ? 1 : 0;
+  return existing != null ? existing : 0;
 }
 
 async function handleHostEventsList(request, env) {
   const { host } = await bearerHost(request, env);
   const db = requireDb(env);
   const rows = await db
-    .prepare("SELECT * FROM events WHERE host_id = ? ORDER BY start_at DESC")
+    .prepare(
+      `SELECT e.*,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id) AS rsvp_count
+       FROM events e
+       WHERE e.host_id = ?
+       ORDER BY e.start_at DESC`
+    )
     .bind(host.id)
     .all();
-  return json({ events: (rows.results || []).map(publicEvent) });
+  return json({ events: (rows.results || []).map((row) => publicEvent(row, { forHost: true })) });
 }
 
 async function handleHostEventCreate(request, env) {
@@ -717,13 +776,16 @@ async function handleHostEventCreate(request, env) {
 
   const id = randomId("e");
   const ts = nowIso();
+  const ticketsAvailable = parseTicketsAvailable(body, null);
+  const showTicketCount = parseShowTicketCount(body, 0);
   await db
     .prepare(
       `INSERT INTO events (
         id, host_id, title, category, description, lat, lng, neighborhood, venue,
         start_at, end_at, ticket_status, late_entry, flyer_url, price_info,
-        contact_whatsapp, contact_phone, hidden, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        contact_whatsapp, contact_phone, tickets_available, show_ticket_count,
+        hidden, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
     .bind(
       id,
@@ -743,6 +805,8 @@ async function handleHostEventCreate(request, env) {
       String(body.priceInfo || "").trim() || null,
       normalizePhone(body.contactWhatsapp) || host.whatsapp || null,
       normalizePhone(body.contactPhone) || host.phone || null,
+      ticketsAvailable,
+      showTicketCount,
       ts,
       ts
     )
@@ -750,10 +814,14 @@ async function handleHostEventCreate(request, env) {
 
   await rebuildCatalog(env);
   const row = await db
-    .prepare("SELECT e.*, h.name AS host_name FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?")
+    .prepare(
+      `SELECT e.*, h.name AS host_name,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id) AS rsvp_count
+       FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?`
+    )
     .bind(id)
     .first();
-  return json({ event: publicEvent(row) }, 201);
+  return json({ event: publicEvent(row, { forHost: true }) }, 201);
 }
 
 async function handleHostEventPatch(request, env, eventId) {
@@ -791,13 +859,16 @@ async function handleHostEventPatch(request, env, eventId) {
       : existing.contact_whatsapp;
   const contactPhone =
     body.contactPhone != null ? normalizePhone(body.contactPhone) || null : existing.contact_phone;
+  const ticketsAvailable = parseTicketsAvailable(body, existing.tickets_available);
+  const showTicketCount = parseShowTicketCount(body, existing.show_ticket_count);
 
   await db
     .prepare(
       `UPDATE events SET
         title = ?, category = ?, description = ?, lat = ?, lng = ?, neighborhood = ?, venue = ?,
         start_at = ?, end_at = ?, ticket_status = ?, late_entry = ?, flyer_url = ?, price_info = ?,
-        contact_whatsapp = ?, contact_phone = ?, updated_at = ?
+        contact_whatsapp = ?, contact_phone = ?, tickets_available = ?, show_ticket_count = ?,
+        updated_at = ?
        WHERE id = ? AND host_id = ?`
     )
     .bind(
@@ -816,6 +887,8 @@ async function handleHostEventPatch(request, env, eventId) {
       priceInfo || null,
       contactWhatsapp,
       contactPhone,
+      ticketsAvailable,
+      showTicketCount,
       nowIso(),
       eventId,
       host.id
@@ -824,10 +897,14 @@ async function handleHostEventPatch(request, env, eventId) {
 
   await rebuildCatalog(env);
   const row = await db
-    .prepare("SELECT e.*, h.name AS host_name FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?")
+    .prepare(
+      `SELECT e.*, h.name AS host_name,
+              (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id) AS rsvp_count
+       FROM events e JOIN hosts h ON h.id = e.host_id WHERE e.id = ?`
+    )
     .bind(eventId)
     .first();
-  return json({ event: publicEvent(row) });
+  return json({ event: publicEvent(row, { forHost: true }) });
 }
 
 async function handleHostEventDelete(request, env, eventId) {
@@ -887,6 +964,13 @@ async function handleRsvp(request, env) {
     .prepare("INSERT INTO rsvps (id, event_id, name, email, phone, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(id, eventId, name, email, phone, nowIso())
     .run();
+
+  // Refresh catalog so live pin glowTier updates without waiting for cache expiry
+  try {
+    await rebuildCatalog(env);
+  } catch (err) {
+    console.warn("catalog rebuild after rsvp failed", err);
+  }
 
   return json({
     ok: true,

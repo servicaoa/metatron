@@ -2,9 +2,9 @@
 
 Live map of what’s happening in Angola — parties, concerts, réveillon, and more.
 
-**Map first.** Pins show events with colour-coded status. Tap → card → confirm presence. Hosts publish in minutes. Promo bar is paid.
+**Map first.** All pins are purple; live events pulse (glow strength is internal). Status colours appear on the card. Tap → card → confirm presence. Hosts publish in minutes. Promo bar is paid.
 
-**Status:** Live / stable on Cloudflare Pages + Worker + D1.  
+**Status:** Live / stable on Cloudflare Pages + Worker + D1. Artifacts may include pending publish (see STATUS.md).  
 **Live URL:** https://metatronangola.pages.dev  
 **Worker:** https://metatron-api.antilopesao.workers.dev  
 

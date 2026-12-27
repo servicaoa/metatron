@@ -3,7 +3,8 @@
 Live map of events in Angola. Map is the product.
 
 **Live:** https://metatronangola.pages.dev  
-**Updated:** 2026-12-27 (ended events off map · anuncie · live viewers · filter badge · card tip · UI z-fix · SW v5-3)
+**Updated:** 2026-12-27 (purple pins · glow tiers · immediate filters · ticket inventory · SW v5-4-pins)
+
 
 ## Documentation rule
 
@@ -42,12 +43,16 @@ Filters will use this list. Do not open “any category” without product appro
 
 ### Colour system
 
+**Map pins (2026-12-27):** every pin is **purple** (electric). Only **live** events pulse. Glow strength is a secret `glowTier` (0/1/2) derived from RSVP count (0–4 / 5–14 / 15+); raw counts are never public.
+
+**Card / detail badges only:**
+
 | State | Colour | Meaning |
 |-------|--------|---------|
 | Available | Green | Tickets / spots still open |
 | Urgent | Amber | Selling out **or** starts within ~2h |
 | Closed | Red | Sold out / no more entry (while event is still within its time window) |
-| Live | Electric (purple–cyan glow / pulse) | Between start and end. If also sold out → keep electric + badge “Esgotado · a decorrer” |
+| Live | Electric | Between start and end. If also sold out → badge “Esgotado · a decorrer” |
 
 ### Ended events (public map)
 
@@ -62,6 +67,20 @@ Filters will use this list. Do not open “any category” without product appro
 - **Estado:** Com bilhetes · A começar · A decorrer · Esgotado  
 - **Categoria:** multi from list above  
 - **Entrada:** Ainda aceita entrada (late entry)  
+- **Apply model (2026-12-27):** chips and late checkbox apply **immediately** to the map. Only **Limpar** button remains (Aplicar removed). Outside tap closes the filters panel.
+- **Filter badge:** still counts every non-default chip; updates on each toggle  
+
+### Ticket inventory (host, manual)
+
+- Host may set optional `tickets_available` (integer ≥ 0) and `show_ticket_count` (bool).
+- Count does **not** auto-decrement on RSVP.
+- Public map card/detail show “N bilhetes” only when host enabled show and value is set.
+- Schema: migration `0003_ticket_inventory.sql`.
+
+### Outside click / detail dirty
+
+- Outside tap closes filters, goto, floating card, and detail sheet.
+- Detail sheet with non-empty RSVP fields → in-app confirm modal; **X** closes without confirm.
 
 ### Map behaviour
 
@@ -87,7 +106,8 @@ Filters will use this list. Do not open “any category” without product appro
 
 - `#btn-filters` shows a numeric badge when any non-default filter is active  
 - Count = every selected chip: `when` ≠ any + `state` ≠ any + each category + late-entry  
-- Hidden when count is 0; updates on chip toggle, late checkbox, apply, reset  
+- Hidden when count is 0; updates on chip toggle, late checkbox, reset (immediate apply — no apply step)
+  
 
 ### Ir para (province jump)
 

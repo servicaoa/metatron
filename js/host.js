@@ -499,6 +499,8 @@
     $("ev-flyer-url").value = "";
     $("ev-flyer-preview").classList.add("hidden");
     $("form-error").classList.add("hidden");
+    if ($("ev-tickets-available")) $("ev-tickets-available").value = "";
+    if ($("ev-show-tickets")) $("ev-show-tickets").checked = false;
     loadTicketTiers(null);
     // default times: tonight 20:00–02:00
     const start = new Date();
@@ -527,6 +529,15 @@
     $("ev-venue").value = ev.venue || "";
     loadTicketTiers(ev.priceInfo || "");
     $("ev-ticket").value = ev.ticketStatus || "available";
+    const ticketsInput = $("ev-tickets-available");
+    if (ticketsInput) {
+      ticketsInput.value =
+        ev.ticketsAvailable != null && Number.isFinite(Number(ev.ticketsAvailable))
+          ? String(Math.max(0, Math.floor(Number(ev.ticketsAvailable))))
+          : "";
+    }
+    const showTickets = $("ev-show-tickets");
+    if (showTickets) showTickets.checked = Boolean(ev.showTicketCount);
     $("ev-late").checked = Boolean(ev.lateEntry);
     $("ev-wa").value = ev.contactWhatsapp || "";
     $("ev-phone").value = ev.contactPhone || "";
@@ -587,6 +598,13 @@
       venue: $("ev-venue").value.trim(),
       priceInfo: JSON.stringify(collectTicketTiers()),
       ticketStatus: $("ev-ticket").value,
+      ticketsAvailable: (() => {
+        const raw = ($("ev-tickets-available")?.value || "").trim();
+        if (!raw) return null;
+        const n = Number(raw);
+        return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+      })(),
+      showTicketCount: Boolean($("ev-show-tickets")?.checked),
       lateEntry: $("ev-late").checked,
       contactWhatsapp: $("ev-wa").value.trim(),
       contactPhone: $("ev-phone").value.trim(),

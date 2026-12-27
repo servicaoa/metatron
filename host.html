@@ -170,6 +170,13 @@
             <option value="urgent">A esgotar / urgente</option>
             <option value="sold_out">Esgotado</option>
           </select>
+          <label>Bilhetes disponíveis (opcional)</label>
+          <input name="ticketsAvailable" id="ev-tickets-available" type="number" min="0" step="1" placeholder="Ex: 50" />
+          <p class="field-hint">Número manual — não desce automaticamente com confirmações.</p>
+          <label class="check-row">
+            <input type="checkbox" name="showTicketCount" id="ev-show-tickets" />
+            Mostrar quantidade no mapa
+          </label>
           <label class="check-row">
             <input type="checkbox" name="lateEntry" id="ev-late" />
             Aceita entrada depois de começar

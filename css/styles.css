@@ -177,21 +177,38 @@ a { color: var(--electric-2); }
   50% { box-shadow: 0 0 0 5px rgba(168, 85, 247, 0.2), 0 0 16px rgba(34, 211, 238, 0.7); }
 }
 
-/* Map pin markers (divIcon) */
+/* Map pin markers (divIcon) — all purple; live gets electric pulse; glow-* tiers secret */
 .pin-marker {
   width: 18px;
   height: 18px;
   border-radius: 50%;
   border: 2px solid rgba(255,255,255,0.85);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+  background: var(--electric);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 6px rgba(168, 85, 247, 0.35);
 }
-.pin-marker.available { background: var(--green); }
-.pin-marker.urgent { background: var(--amber); }
-.pin-marker.closed { background: var(--red); }
 .pin-marker.live {
   background: linear-gradient(135deg, var(--electric), var(--electric-2));
-  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.35), 0 0 14px rgba(34, 211, 238, 0.55);
-  animation: pulse-live 1.6s ease-in-out infinite;
+}
+.pin-marker.live.glow-0 {
+  animation: pulse-glow-0 1.6s ease-in-out infinite;
+}
+.pin-marker.live.glow-1 {
+  animation: pulse-glow-1 1.35s ease-in-out infinite;
+}
+.pin-marker.live.glow-2 {
+  animation: pulse-glow-2 1.1s ease-in-out infinite;
+}
+@keyframes pulse-glow-0 {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.3), 0 0 10px rgba(34, 211, 238, 0.4); }
+  50% { box-shadow: 0 0 0 5px rgba(168, 85, 247, 0.22), 0 0 16px rgba(34, 211, 238, 0.6); }
+}
+@keyframes pulse-glow-1 {
+  0%, 100% { box-shadow: 0 0 0 5px rgba(168, 85, 247, 0.4), 0 0 16px rgba(34, 211, 238, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(168, 85, 247, 0.28), 0 0 24px rgba(34, 211, 238, 0.8); }
+}
+@keyframes pulse-glow-2 {
+  0%, 100% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0.5), 0 0 22px rgba(34, 211, 238, 0.7), 0 0 32px rgba(168, 85, 247, 0.3); }
+  50% { box-shadow: 0 0 0 10px rgba(168, 85, 247, 0.35), 0 0 34px rgba(34, 211, 238, 0.95), 0 0 48px rgba(168, 85, 247, 0.45); }
 }
 
 /* Tools */
@@ -927,4 +944,44 @@ a { color: var(--electric-2); }
   font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
+}
+
+/* Confirm modal (dirty detail sheet) */
+.confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-lightbox) + 20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+.confirm-modal.hidden { display: none !important; }
+.confirm-dialog {
+  width: min(100%, 22rem);
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius);
+  padding: 1.15rem 1.2rem 1rem;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.confirm-title {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.card-tickets {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--electric-2);
+  font-weight: 600;
 }

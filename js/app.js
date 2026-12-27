@@ -200,13 +200,22 @@
       showSafety();
     });
 
-    $("btn-filters")?.addEventListener("click", () => openPanel("filters-panel"));
+    $("btn-filters")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPanel("filters-panel");
+    });
     $("filters-close")?.addEventListener("click", () => closePanel("filters-panel"));
-    $("filters-apply")?.addEventListener("click", applyFilters);
     $("filters-reset")?.addEventListener("click", resetFilters);
-    $("filter-late")?.addEventListener("change", updateFilterBadge);
+    $("filter-late")?.addEventListener("change", () => {
+      filters.lateOnly = Boolean(document.getElementById("filter-late")?.checked);
+      updateFilterBadge();
+      renderMarkers();
+    });
 
-    $("btn-goto")?.addEventListener("click", () => openPanel("goto-panel"));
+    $("btn-goto")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPanel("goto-panel");
+    });
     $("goto-close")?.addEventListener("click", () => closePanel("goto-panel"));
 
     $("card-close")?.addEventListener("click", closeCard);
@@ -224,11 +233,15 @@
       if (img && img.getAttribute("src")) openLightbox(img.src);
     });
 
-    $("detail-close")?.addEventListener("click", closeDetail);
+    // X always closes detail without confirm (clears typed fields via re-open)
+    $("detail-close")?.addEventListener("click", () => closeDetail({ force: true }));
     $("lightbox-close")?.addEventListener("click", closeLightbox);
     $("lightbox")?.addEventListener("click", (e) => {
       if (e.target.id === "lightbox") closeLightbox();
     });
+
+    $("confirm-yes")?.addEventListener("click", () => resolveConfirm(true));
+    $("confirm-no")?.addEventListener("click", () => resolveConfirm(false));
 
     $("safety-close")?.addEventListener("click", hideSafety);
     $("promo-cta")?.addEventListener("click", () => {
@@ -242,7 +255,10 @@
     });
     $("anuncie-bar")?.addEventListener("click", onAnuncieBarClick);
 
-    // chip exclusive groups
+    // Outside tap closes panels / card / detail (detail may confirm if dirty)
+    document.addEventListener("pointerdown", onOutsidePointerDown, true);
+
+    // chip exclusive groups — apply immediately
     bindChipGroup("filter-when", "when", "data-when");
     bindChipGroup("filter-state", "state", "data-state");
   }
@@ -257,6 +273,7 @@
       btn.classList.add("active");
       filters[key] = btn.getAttribute(attr);
       updateFilterBadge();
+      renderMarkers();
     });
   }
 
@@ -279,6 +296,7 @@
           b.classList.add("active");
         }
         updateFilterBadge();
+        renderMarkers();
       });
       root.appendChild(b);
     });
@@ -426,19 +444,13 @@
     }
   }
 
-  function applyFilters() {
-    filters.lateOnly = Boolean(document.getElementById("filter-late")?.checked);
-    closePanel("filters-panel");
-    updateFilterBadge();
-    renderMarkers();
-  }
-
   function resetFilters() {
     filters.when = "any";
     filters.state = "any";
     filters.categories.clear();
     filters.lateOnly = false;
-    document.getElementById("filter-late").checked = false;
+    const late = document.getElementById("filter-late");
+    if (late) late.checked = false;
     document.querySelectorAll("#filter-when .chip, #filter-state .chip").forEach((c, i) => {
       c.classList.toggle("active", i === 0);
     });
@@ -496,9 +508,16 @@
     );
     visible.forEach((ev) => {
       const state = ev.pinState || "available";
+      const isLive = state === "live";
+      const tier = isLive ? Math.min(2, Math.max(0, Number(ev.glowTier) || 0)) : 0;
+      const classes = ["pin-marker"];
+      if (isLive) {
+        classes.push("live");
+        classes.push("glow-" + tier);
+      }
       const icon = L.divIcon({
         className: "",
-        html: `<div class="pin-marker ${state}"></div>`,
+        html: `<div class="${classes.join(" ")}"></div>`,
         iconSize: [18, 18],
         iconAnchor: [9, 9],
       });
@@ -597,6 +616,22 @@
     const priceText = formatPriceInfo(ev.priceInfo);
     $("card-price").textContent = priceText;
     $("card-price").classList.toggle("hidden", !priceText);
+    // Optional public ticket count (only present when host enabled show)
+    let ticketsEl = $("card-tickets");
+    if (!ticketsEl) {
+      ticketsEl = document.createElement("p");
+      ticketsEl.id = "card-tickets";
+      ticketsEl.className = "card-tickets hidden";
+      $("card-price")?.parentNode?.insertBefore(ticketsEl, $("card-price")?.nextSibling || null);
+    }
+    if (ev.ticketsAvailable != null && Number.isFinite(Number(ev.ticketsAvailable))) {
+      const n = Math.max(0, Math.floor(Number(ev.ticketsAvailable)));
+      ticketsEl.textContent = n + " bilhete" + (n === 1 ? "" : "s");
+      ticketsEl.classList.remove("hidden");
+    } else {
+      ticketsEl.textContent = "";
+      ticketsEl.classList.add("hidden");
+    }
 
     const flyer = $("card-flyer");
     const flyerBtn = $("card-flyer-btn");
@@ -694,6 +729,15 @@
       <p class="card-meta">${escapeHtml(formatTimeRange(ev.startAt, ev.endAt))}</p>
       <p class="card-place">${escapeHtml([ev.venue, ev.neighborhood].filter(Boolean).join(" · "))}</p>
       ${ev.priceInfo ? `<p class="card-price">${escapeHtml(formatPriceInfo(ev.priceInfo))}</p>` : ""}
+      ${
+        ev.ticketsAvailable != null && Number.isFinite(Number(ev.ticketsAvailable))
+          ? `<p class="card-tickets">${escapeHtml(
+              Math.max(0, Math.floor(Number(ev.ticketsAvailable))) +
+                " bilhete" +
+                (Math.max(0, Math.floor(Number(ev.ticketsAvailable))) === 1 ? "" : "s")
+            )}</p>`
+          : ""
+      }
       ${ev.lateEntry ? `<p class="card-meta">Entrada tardia permitida</p>` : ""}
       <p class="desc">${escapeHtml(ev.description || "Sem descrição.")}</p>
       <form class="rsvp-form" id="rsvp-form">
@@ -733,8 +777,47 @@
     }
   }
 
-  function closeDetail() {
-    document.getElementById("detail-sheet")?.classList.add("hidden");
+  function isDetailDirty() {
+    const form = document.getElementById("rsvp-form");
+    if (!form) return false;
+    const name = String(form.querySelector('[name="name"]')?.value || "").trim();
+    const email = String(form.querySelector('[name="email"]')?.value || "").trim();
+    const phone = String(form.querySelector('[name="phone"]')?.value || "").trim();
+    return Boolean(name || email || phone);
+  }
+
+  let confirmResolver = null;
+
+  function showConfirmModal() {
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+      document.getElementById("confirm-modal")?.classList.remove("hidden");
+    });
+  }
+
+  function resolveConfirm(yes) {
+    document.getElementById("confirm-modal")?.classList.add("hidden");
+    const r = confirmResolver;
+    confirmResolver = null;
+    if (r) r(Boolean(yes));
+  }
+
+  function isConfirmOpen() {
+    const m = document.getElementById("confirm-modal");
+    return m && !m.classList.contains("hidden");
+  }
+
+  async function closeDetail(opts) {
+    const force = Boolean(opts && opts.force);
+    const sheet = document.getElementById("detail-sheet");
+    if (!sheet || sheet.classList.contains("hidden")) return;
+
+    if (!force && isDetailDirty()) {
+      const leave = await showConfirmModal();
+      if (!leave) return;
+    }
+
+    sheet.classList.add("hidden");
     requestAnimationFrame(() => {
       refreshMapSize();
       // Restore floating card if pin still selected (mobile / after sheet close)
@@ -751,6 +834,56 @@
     });
   }
 
+  function isPanelOpen(id) {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains("hidden");
+  }
+
+  function isCardOpen() {
+    const card = document.getElementById("event-card");
+    return card && !card.classList.contains("hidden");
+  }
+
+  function onOutsidePointerDown(e) {
+    if (isConfirmOpen()) {
+      // clicks outside the dialog itself are ignored while modal is up
+      if (!e.target.closest(".confirm-dialog")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+
+    // Don't treat tool buttons / panel chrome as outside
+    if (
+      t.closest("#btn-filters") ||
+      t.closest("#btn-goto") ||
+      t.closest("#filters-panel") ||
+      t.closest("#goto-panel") ||
+      t.closest("#event-card") ||
+      t.closest("#detail-sheet") ||
+      t.closest("#confirm-modal") ||
+      t.closest("#drawer") ||
+      t.closest("#drawer-backdrop") ||
+      t.closest("#lightbox") ||
+      t.closest(".leaflet-control")
+    ) {
+      return;
+    }
+
+    if (isPanelOpen("filters-panel")) closePanel("filters-panel");
+    if (isPanelOpen("goto-panel")) closePanel("goto-panel");
+    if (isPanelOpen("detail-sheet") || (document.getElementById("detail-sheet") && !document.getElementById("detail-sheet").classList.contains("hidden"))) {
+      // async close may show modal
+      closeDetail({ force: false });
+      return;
+    }
+    if (isCardOpen()) closeCard();
+  }
+
   async function submitRsvp(eventId, fields) {
     if (!API_BASE || API_BASE.includes("example.workers.dev")) {
       toast("API ainda não está ligada. Tenta mais tarde.");
@@ -765,7 +898,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "falhou");
       toast(data.message || "Presença confirmada.");
-      closeDetail();
+      closeDetail({ force: true });
       closeCard();
     } catch (err) {
       toast("Não foi possível confirmar. Tenta de novo.");
