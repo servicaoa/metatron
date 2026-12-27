@@ -169,6 +169,7 @@
     $("filters-close")?.addEventListener("click", () => closePanel("filters-panel"));
     $("filters-apply")?.addEventListener("click", applyFilters);
     $("filters-reset")?.addEventListener("click", resetFilters);
+    $("filter-late")?.addEventListener("change", updateFilterBadge);
 
     $("btn-goto")?.addEventListener("click", () => openPanel("goto-panel"));
     $("goto-close")?.addEventListener("click", () => closePanel("goto-panel"));
@@ -220,6 +221,7 @@
       root.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
       btn.classList.add("active");
       filters[key] = btn.getAttribute(attr);
+      updateFilterBadge();
     });
   }
 
@@ -241,9 +243,39 @@
           filters.categories.add(cat);
           b.classList.add("active");
         }
+        updateFilterBadge();
       });
       root.appendChild(b);
     });
+  }
+
+  /** Count every non-default filter chip (when + state + each category + late). */
+  function activeFilterCount() {
+    let n = 0;
+    if (filters.when && filters.when !== "any") n += 1;
+    if (filters.state && filters.state !== "any") n += 1;
+    n += filters.categories.size;
+    const lateChecked = Boolean(document.getElementById("filter-late")?.checked);
+    if (filters.lateOnly || lateChecked) n += 1;
+    return n;
+  }
+
+  function updateFilterBadge() {
+    const badge = document.getElementById("filter-badge");
+    const btn = document.getElementById("btn-filters");
+    if (!badge) return;
+    const n = activeFilterCount();
+    if (n > 0) {
+      badge.textContent = String(n);
+      badge.classList.remove("hidden");
+      badge.setAttribute("aria-hidden", "false");
+      if (btn) btn.setAttribute("aria-label", "Filtros, " + n + " ativo" + (n === 1 ? "" : "s"));
+    } else {
+      badge.textContent = "0";
+      badge.classList.add("hidden");
+      badge.setAttribute("aria-hidden", "true");
+      if (btn) btn.setAttribute("aria-label", "Filtros");
+    }
   }
 
   function buildGotoList() {
@@ -256,15 +288,56 @@
       b.className = "goto-item";
       b.textContent = p.name;
       b.addEventListener("click", () => {
+        closePanel("goto-panel");
+        showMapLoading();
         if (p.bounds) {
           map.fitBounds(L.latLngBounds(p.bounds[0], p.bounds[1]), { padding: [16, 16] });
         } else {
           map.setView(p.center, p.zoom || 12);
         }
-        closePanel("goto-panel");
+        waitForMapTilesThenHide();
       });
       root.appendChild(b);
     });
+  }
+
+  let mapLoadingTimer = null;
+  function showMapLoading() {
+    const el = document.getElementById("map-loading");
+    if (!el) return;
+    el.classList.remove("hidden");
+    el.setAttribute("aria-hidden", "false");
+  }
+  function hideMapLoading() {
+    const el = document.getElementById("map-loading");
+    if (!el) return;
+    el.classList.add("hidden");
+    el.setAttribute("aria-hidden", "true");
+    if (mapLoadingTimer) {
+      clearTimeout(mapLoadingTimer);
+      mapLoadingTimer = null;
+    }
+  }
+  /** Full-map cover until tiles settle (or timeout on slow networks). */
+  function waitForMapTilesThenHide() {
+    if (mapLoadingTimer) clearTimeout(mapLoadingTimer);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      map.off("load", finish);
+      map.off("moveend", onMoveEnd);
+      // brief hold so tiles can paint
+      mapLoadingTimer = setTimeout(hideMapLoading, 350);
+    };
+    const onMoveEnd = () => {
+      // After pan/zoom ends, wait for Leaflet tile load or fallback
+      map.once("load", finish);
+      mapLoadingTimer = setTimeout(finish, 4500);
+    };
+    map.once("moveend", onMoveEnd);
+    // Hard max so overlay never sticks
+    mapLoadingTimer = setTimeout(finish, 6000);
   }
 
   // ─── catalog ─────────────────────────────────────────────
@@ -302,6 +375,7 @@
   function applyFilters() {
     filters.lateOnly = Boolean(document.getElementById("filter-late")?.checked);
     closePanel("filters-panel");
+    updateFilterBadge();
     renderMarkers();
   }
 
@@ -315,6 +389,7 @@
       c.classList.toggle("active", i === 0);
     });
     document.querySelectorAll("#filter-category .chip").forEach((c) => c.classList.remove("active"));
+    updateFilterBadge();
     renderMarkers();
   }
 

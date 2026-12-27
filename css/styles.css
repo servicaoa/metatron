@@ -212,6 +212,57 @@ a { color: var(--electric-2); }
   font-size: 0.8rem;
   cursor: pointer;
   backdrop-filter: blur(8px);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.tool-btn .filter-badge {
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--electric);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tool-btn .filter-badge.hidden {
+  display: none;
+}
+
+/* Full-map cover while tiles load after “Ir para” */
+.map-loading {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-ui) - 1);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.map-loading.hidden {
+  display: none;
+}
+.map-loading-logo {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  animation: map-loading-pulse 1.4s ease-in-out infinite;
+}
+.map-loading-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+@keyframes map-loading-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
 /* Panels */

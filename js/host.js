@@ -20,6 +20,8 @@
     bindAuth();
     bindApp();
     if (token) {
+      // Optimistic: show app shell immediately so login form does not flash on reload
+      showApp();
       bootSession();
     } else {
       showAuth();

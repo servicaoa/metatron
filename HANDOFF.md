@@ -33,7 +33,10 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - Bottom-slot UX: safety alone first (~10s); anuncie after dismiss; anuncie hidden under paid promo
 - Carousel 20s: 4 brands (logo + phrase, tap → brand URL) → generic organizer → generic business (ANUNCIE + Quero anunciar → anunciar.html)
 - **Live viewers:** top-bar under event count — `espectadores ao vivo: N` (deterministic 21–252 from 10-min UTC window; identical for all visitors in the same window). Shown after catalog success; hidden on offline/API error.
-- Files: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
+- **Host reload:** if token exists, `showApp()` immediately then `bootSession()` — no login form flash (`js/host.js`)
+- **Filter badge:** count every non-default chip on `#btn-filters` (when + state + each category + late)
+- **Ir para:** `#map-loading` full cover with `images/logo-mark.png` pulse until map tiles settle
+- Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `images/ads/*`
 
 **Next:** no other queued ops work. Wait for explicit product task. Do not re-run deploy steps unless something is broken.
 

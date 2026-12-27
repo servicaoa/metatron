@@ -18,6 +18,10 @@
 </head>
 <body>
   <div id="map" class="map-root" role="application" aria-label="Mapa de eventos"></div>
+  <div class="map-loading hidden" id="map-loading" aria-hidden="true" aria-live="polite">
+    <img src="images/logo-mark.png" alt="" class="map-loading-logo" width="72" height="72" />
+    <span class="map-loading-text">A carregar mapa…</span>
+  </div>
 
   <header class="top-bar">
     <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false">
@@ -43,7 +47,10 @@
   </div>
 
   <div class="map-tools">
-    <button type="button" class="tool-btn" id="btn-filters" aria-label="Filtros">Filtros</button>
+    <button type="button" class="tool-btn" id="btn-filters" aria-label="Filtros">
+      Filtros
+      <span class="filter-badge hidden" id="filter-badge" aria-hidden="true">0</span>
+    </button>
     <button type="button" class="tool-btn" id="btn-goto" aria-label="Ir para">Ir para…</button>
   </div>
 

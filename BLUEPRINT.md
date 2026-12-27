@@ -72,6 +72,22 @@ Filters will use this list. Do not open “any category” without product appro
 - Clock aligns to window boundaries so all clients roll over together  
 - Implementation: `js/app.js` (`liveViewersForWindow`, `startLiveViewersClock`); markup in `index.html` `#live-viewers`  
 
+### Filter badge
+
+- `#btn-filters` shows a numeric badge when any non-default filter is active  
+- Count = every selected chip: `when` ≠ any + `state` ≠ any + each category + late-entry  
+- Hidden when count is 0; updates on chip toggle, late checkbox, apply, reset  
+
+### Ir para (province jump)
+
+- On province select: full-map `#map-loading` cover (bg + pulsing `logo-mark.png` + “A carregar mapa…”)  
+- Hides after Leaflet settle (`moveend` + `load`) or timeout (~4.5–6s) so slow OSM tiles never leave a black void  
+
+### Host session boot
+
+- If token in storage: **optimistic** `showApp()` before `/host/me` resolves — prevents login form flash on reload  
+- On `/host/me` failure: clear token and `showAuth()`  
+
 ### Card (compact)
 
 - Title + category chip  

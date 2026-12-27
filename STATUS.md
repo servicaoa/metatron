@@ -42,8 +42,11 @@ No queued product work beyond the pending publish list below.
   1–4 brands (Búzios, Achados, Wakanda, Workers Dev) — logo 36×36 + phrase only; whole bar → brand URL (new tab)
   5–6 generic organizer + business — **ANUNCIE** tag + phrase + **Quero anunciar** → `anunciar.html`
 - Bar max-height 64px, no border-top; logos in `images/ads/`
-- **Live viewers (2026-12-27):** under top-bar event count — `espectadores ao vivo: N` (N = deterministic 21–252 from 10-min UTC window; same for every visitor). Shown after successful catalog; hidden on offline/API error. Files: `index.html`, `js/app.js`, `css/styles.css`
-- Touched: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
+- **Live viewers (2026-12-27):** under top-bar event count — `espectadores ao vivo: N` (N = deterministic 21–252 from 10-min UTC window; same for every visitor). Shown after successful catalog; hidden on offline/API error.
+- **Host login flash fix:** optimistic `showApp()` when token present on reload (`js/host.js`)
+- **Filter badge:** `#filter-badge` on Filtros pill counts every active chip (when + state + each category + late); hidden when 0
+- **Ir para loading:** full-map cover with logo-mark pulse until tiles settle / timeout (`#map-loading`)
+- Touched: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
 
@@ -94,3 +97,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-26 | Anuncie brand carousel: Búzios, Achados, Wakanda, Workers Dev (logo+URL) then generic; bar max 64px |
 | 2026-12-27 | Anuncie UX: brands = logo+phrase only (tap → brand URL); generic = ANUNCIE + Quero anunciar; no bar border |
 | 2026-12-27 | Live viewers under event count: deterministic 21–252 per 10-min window (same for all visitors); hide on offline |
+| 2026-12-27 | Host: no login flash on reload (optimistic showApp). Filters: active-count badge. Ir para: map loading cover with pin logo |
