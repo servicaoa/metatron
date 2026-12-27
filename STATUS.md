@@ -62,7 +62,7 @@ DELETE FROM catalog_cache WHERE id = 1;
 - **Ir para loading:** full-map cover with logo-mark pulse until tiles settle / timeout (`#map-loading`)
 - **Card tip:** pointy callout toward pin (CSS triangle + `--tip-x`; flips with `.card-below`)
 - **UI chrome z-fix:** `--z-ui: 1200` (above Leaflet marker/popup panes), `isolation: isolate` on `.map-root`, map-loading z=2, SW `metatron-v5-3-zfix`, `map.invalidateSize` after init
-- **Desktop map zoom fix:** card repositions only on `moveend`/`zoomend`; padded `MAP_MAX_BOUNDS` + softer viscosity; hide floating card when detail sheet open on desktop. **Tile `noWrap` + tile `bounds` reverted** (caused black frame / non-full-bleed on wide viewports); map-level maxBounds + viscosity kept for soft pan limit.
+- **Desktop map zoom fix:** card repositions only on `moveend`/`zoomend`; hide floating card when detail sheet open on desktop. **Tile `noWrap` + tile `bounds` reverted** (black frame on wide viewports). **Tighter Angola focus:** slight `ANGOLA_BOUNDS` tighten, `minZoom: 6`, `fitBounds` `{ maxZoom: 7, padding: 24 }`; `MAP_MAX_BOUNDS` a bit outside country + viscosity 0.6.
 - Touched: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
@@ -119,3 +119,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-27 | UI chrome fix: --z-ui 1200 above Leaflet panes, map isolation, SW v5-3, invalidateSize |
 | 2026-12-27 | Desktop map: end-only card reposition, padded maxBounds, card hides under detail sheet |
 | 2026-12-27 | **Revert** tile `noWrap` + tile `bounds` (black frame / non-full-bleed on wide viewports); map-level maxBounds + viscosity 0.6 kept |
+| 2026-12-27 | Map closer on Angola: tighter bounds, minZoom 6, fitBounds maxZoom 7; soft maxBounds just outside country |

@@ -52,13 +52,13 @@
   ];
 
   const ANGOLA_BOUNDS = [
-    [-18.5, 11.0],
-    [-4.0, 24.5],
+    [-18.2, 11.5],
+    [-4.3, 24.2],
   ];
-  /** Slightly padded bounds so zoom-out does not rubber-band against the hard edge */
+  /** Soft pan limit — a bit outside Angola */
   const MAP_MAX_BOUNDS = [
-    [-20.5, 8.5],
-    [-2.0, 27.0],
+    [-19.5, 10.0],
+    [-3.2, 25.5],
   ];
 
   const PLACES = [
@@ -132,11 +132,11 @@
       attributionControl: false,
       maxBounds,
       maxBoundsViscosity: 0.6,
-      minZoom: 5,
+      minZoom: 6,
       maxZoom: 18,
       // Avoid world-wrap / duplicate-world glitches when zooming out
       worldCopyJump: false,
-    }).fitBounds(bounds, { padding: [16, 16] });
+    }).fitBounds(bounds, { padding: [24, 24], maxZoom: 7 });
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -153,7 +153,7 @@
     requestAnimationFrame(() => {
       try {
         map.invalidateSize({ animate: false });
-        map.fitBounds(bounds, { padding: [16, 16] });
+        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 7 });
       } catch {
         /* ignore */
       }
@@ -326,7 +326,10 @@
         closePanel("goto-panel");
         showMapLoading();
         if (p.bounds) {
-          map.fitBounds(L.latLngBounds(p.bounds[0], p.bounds[1]), { padding: [16, 16] });
+          map.fitBounds(L.latLngBounds(p.bounds[0], p.bounds[1]), {
+            padding: [24, 24],
+            maxZoom: 7,
+          });
         } else {
           map.setView(p.center, p.zoom || 12);
         }
