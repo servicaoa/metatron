@@ -1,6 +1,6 @@
 # Metatron — Handoff (read this first if you are a new AI)
 
-**Last updated:** 2026-12-27 (docs synced: pending publish + UI z-fix + SW v5-3)
+**Last updated:** 2026-12-27 (docs synced: pending publish + UI z-fix + SW v5-3 + demo seed SQL)
 
 ## Free-tier continuity (mandatory)
 
@@ -29,6 +29,14 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 ## Current phase
 **Live / stable.** Deploy finish is done (migration 0002 applied remotely, Worker + Pages published, secrets in use). Catalog, host auth, admin, anunciar, password-reset, and PWA are live.
 
+**Demo seed (artifacts, not live until wrangler run):**
+- File: `worker/seed-ticket-ao.sql`
+- 18 events from ticket.ao that fit curated categories (Réveillon, Night party, Concerts, Festival, Artes e teatro)
+- System host: `h_ticket_ao_import` / username `ticket-ao-import` / display “Importados”
+- Flyers null; approximate pins; descriptions mark “Demo importado”; no ticket.ao links
+- Apply: `npx wrangler d1 execute metatron --remote --file=seed-ticket-ao.sql` (from deploy machine)
+- Remove: `DELETE FROM events WHERE host_id = 'h_ticket_ao_import';` + host row + `catalog_cache`
+
 **Artifacts-only (not live until GitHub copy + Pages publish):**
 - Bottom-slot UX: safety alone first (~10s); anuncie after dismiss; anuncie hidden under paid promo
 - Carousel 20s: 4 brands (logo + phrase, tap → brand URL) → generic organizer → generic business (ANUNCIE + Quero anunciar → anunciar.html)
@@ -42,7 +50,7 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - **Desktop map zoom:** reposition card only on moveend/zoomend; padded maxBounds; tile noWrap; floating card hidden while detail sheet open (≥900px)
 - Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
 
-**Next:** publish the artifacts list above, then wait for explicit product task. Do not re-run Worker deploy unless something is broken. After Pages publish: hard-refresh once; if chrome still missing, unregister SW and reload.
+**Next:** (1) optionally apply `seed-ticket-ao.sql` to live D1, (2) publish the artifacts UI list above. Do not re-run Worker deploy unless something is broken.
 
 ## Do not
 - Put Cloudinary API Secret (or any secret) in client JS, HTML, wrangler.toml, or git.

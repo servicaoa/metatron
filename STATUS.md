@@ -23,6 +23,7 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
   - Catalog serves events with flyer URLs + priceInfo JSON
   - Pages `https://metatronangola.pages.dev` — index / host / admin / anunciar / sw / manifest all reachable
   - Secrets in use (Cloudinary uploads working on live events)
+- [x] **Demo seed SQL prepared (2026-12-27):** `worker/seed-ticket-ao.sql` — 18 ticket.ao events (curated categories only) + system host `ticket-ao-import` / “Importados”. Flyers null; approximate pins; no ticket.ao links. **Not applied to live D1 until you run wrangler.**
 
 ## In progress
 - None (ops deploy checklist complete)
@@ -34,7 +35,20 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
 - `API_BASE` in `js/shared.js` points at the live Worker
 
 ## Next task
-No queued product work beyond the pending publish list below.
+1. **Apply demo seed** (if desired): from deploy machine with wrangler + D1 access:
+   ```bash
+   cd worker
+   npx wrangler d1 execute metatron --remote --file=seed-ticket-ao.sql
+   ```
+   Then `curl https://metatron-api.antilopesao.workers.dev/catalog` (cache is deleted by the SQL so next GET rebuilds).
+2. Otherwise: no queued product work beyond the pending Pages publish list below.
+
+**Remove demo later:**
+```sql
+DELETE FROM events WHERE host_id = 'h_ticket_ao_import';
+DELETE FROM hosts WHERE id = 'h_ticket_ao_import';
+DELETE FROM catalog_cache WHERE id = 1;
+```
 
 **Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
 - **Bottom slot:** safety alone first (~10s); then anuncie; anuncie hidden while paid `#promo-bar` is visible
