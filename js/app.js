@@ -142,9 +142,6 @@
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "",
-      // noWrap reduces seam/grid artifacts over ocean when near bounds
-      noWrap: true,
-      bounds: maxBounds,
     }).addTo(map);
 
     markersLayer = L.layerGroup().addTo(map);

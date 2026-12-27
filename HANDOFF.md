@@ -1,6 +1,6 @@
 # Metatron — Handoff (read this first if you are a new AI)
 
-**Last updated:** 2026-12-27 (docs synced: pending publish + UI z-fix + SW v5-3 + demo seed SQL)
+**Last updated:** 2026-12-27 (tile noWrap/bounds reverted for full-bleed; pending publish list updated)
 
 ## Free-tier continuity (mandatory)
 
@@ -47,7 +47,7 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - **Card tip:** pointy end toward pin (`card-anchored` + `--tip-x` + optional `card-below`)
 - **UI chrome z-fix:** `--z-ui: 1200` (above Leaflet marker/popup panes), `isolation: isolate` on `.map-root`, map-loading z=2, `map.invalidateSize` after init
 - **SW cache:** `metatron-v5-3-zfix` (bump forces clients off stale mixed HTML/CSS)
-- **Desktop map zoom:** reposition card only on moveend/zoomend; padded maxBounds; tile noWrap; floating card hidden while detail sheet open (≥900px)
+- **Desktop map zoom:** reposition card only on moveend/zoomend; padded maxBounds + viscosity 0.6; floating card hidden while detail sheet open (≥900px). Tile `noWrap` + tile `bounds` **reverted** (black frame on wide screens); map-level maxBounds kept.
 - Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
 
 **Next:** (1) optionally apply `seed-ticket-ao.sql` to live D1, (2) publish the artifacts UI list above. Do not re-run Worker deploy unless something is broken.
