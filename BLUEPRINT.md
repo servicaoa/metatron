@@ -97,6 +97,7 @@ Filters will use this list. Do not open “any category” without product appro
 - Primary: **Confirmar presença** / **Ver mais**  
 - Secondary: WhatsApp / Ligar if published  
 - Report  
+- **Callout tip:** when anchored to a pin, CSS triangle points at the pin (Tem Gelo–style). Tip X tracks pin via `--tip-x`; flips with `.card-below` when card is under the pin  
 
 ### Detail
 

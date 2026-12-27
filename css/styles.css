@@ -15,12 +15,13 @@
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --topbar-h: 52px;
   --bottom-h: 56px;
+  /* Map stays at the bottom; UI must sit above Leaflet panes (marker 600, popup 700) */
   --z-map: 1;
-  --z-ui: 500;
-  --z-panel: 800;
-  --z-card: 900;
-  --z-sheet: 950;
-  --z-lightbox: 1000;
+  --z-ui: 1200;
+  --z-panel: 1400;
+  --z-card: 1500;
+  --z-sheet: 1600;
+  --z-lightbox: 1700;
 }
 
 *,
@@ -41,12 +42,13 @@ a { color: var(--electric-2); }
 
 .hidden { display: none !important; }
 
-/* Map */
+/* Map — isolated stacking context so Leaflet pane z-indexes cannot cover chrome */
 .map-root {
   position: fixed;
   inset: 0;
   z-index: var(--z-map);
   background: #0d0d14;
+  isolation: isolate;
 }
 
 .leaflet-container {
@@ -234,11 +236,11 @@ a { color: var(--electric-2); }
   display: none;
 }
 
-/* Full-map cover while tiles load after “Ir para” */
+/* Full-map cover while tiles load after “Ir para” — always below chrome */
 .map-loading {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-ui) - 1);
+  z-index: 2; /* above map (1), below --z-ui (1200) */
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -248,7 +250,7 @@ a { color: var(--electric-2); }
   pointer-events: none;
 }
 .map-loading.hidden {
-  display: none;
+  display: none !important;
 }
 .map-loading-logo {
   width: 72px;
@@ -453,6 +455,47 @@ a { color: var(--electric-2); }
 .event-card.card-anchored {
   transform: none;
   bottom: auto;
+  /* tip must stick out toward the pin */
+  overflow: visible;
+}
+/* Pointy end toward pin (Tem Gelo–style callout) */
+.event-card.card-anchored::before,
+.event-card.card-anchored::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-x, 50%);
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+/* Outer tip = border colour */
+.event-card.card-anchored::before {
+  bottom: -11px;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 11px solid rgba(255,255,255,0.08);
+}
+/* Inner tip = card surface */
+.event-card.card-anchored::after {
+  bottom: -9px;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--surface);
+}
+/* Flipped below pin: tip points up */
+.event-card.card-anchored.card-below::before {
+  bottom: auto;
+  top: -11px;
+  border-top: none;
+  border-bottom: 11px solid rgba(255,255,255,0.08);
+}
+.event-card.card-anchored.card-below::after {
+  bottom: auto;
+  top: -9px;
+  border-top: none;
+  border-bottom: 10px solid var(--surface);
 }
 
 .card-close {

@@ -36,6 +36,7 @@ Tem Gelo is a **sibling** at `/home/workdir/artifacts/temgelo/` — reuse patter
 - **Host reload:** if token exists, `showApp()` immediately then `bootSession()` — no login form flash (`js/host.js`)
 - **Filter badge:** count every non-default chip on `#btn-filters` (when + state + each category + late)
 - **Ir para:** `#map-loading` full cover with `images/logo-mark.png` pulse until map tiles settle
+- **Card tip:** pointy end toward pin (`card-anchored` + `--tip-x` + optional `card-below`)
 - Files: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `images/ads/*`
 
 **Next:** no other queued ops work. Wait for explicit product task. Do not re-run deploy steps unless something is broken.

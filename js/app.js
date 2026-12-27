@@ -140,6 +140,22 @@
     map.on("click", () => closeCard());
     map.on("move", onMapMove);
     map.on("zoom", onMapMove);
+    // Leaflet often mis-sizes if layout is not final at init — fix after paint
+    requestAnimationFrame(() => {
+      try {
+        map.invalidateSize({ animate: false });
+        map.fitBounds(bounds, { padding: [16, 16] });
+      } catch {
+        /* ignore */
+      }
+    });
+    window.addEventListener("resize", () => {
+      try {
+        map.invalidateSize({ animate: false });
+      } catch {
+        /* ignore */
+      }
+    });
   }
 
   function onMapMove() {
@@ -574,7 +590,7 @@
   function positionCardAbovePin(ev) {
     const card = document.getElementById("event-card");
     if (!card || !map || !Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) {
-      card?.classList.remove("card-anchored");
+      card?.classList.remove("card-anchored", "card-below");
       return;
     }
     const pt = map.latLngToContainerPoint([ev.lat, ev.lng]);
@@ -582,11 +598,22 @@
     const mapRect = mapEl.getBoundingClientRect();
     const cardW = Math.min(22 * 16, window.innerWidth - 20);
     const cardH = card.offsetHeight || 200;
+    const tipGap = 14; // space for pointy tip + pin clearance
     let left = mapRect.left + pt.x - cardW / 2;
-    let top = mapRect.top + pt.y - cardH - 18; // above pin
+    let top = mapRect.top + pt.y - cardH - tipGap; // above pin
+    let below = false;
     left = Math.max(8, Math.min(left, window.innerWidth - cardW - 8));
-    if (top < 56) top = mapRect.top + pt.y + 22; // flip below if needed
+    if (top < 56) {
+      top = mapRect.top + pt.y + tipGap + 4; // flip below pin
+      below = true;
+    }
+    // Tip X relative to card so the point aims at the pin even when edge-clamped
+    const pinScreenX = mapRect.left + pt.x;
+    let tipX = pinScreenX - left;
+    tipX = Math.max(16, Math.min(tipX, cardW - 16));
     card.classList.add("card-anchored");
+    card.classList.toggle("card-below", below);
+    card.style.setProperty("--tip-x", tipX + "px");
     card.style.width = cardW + "px";
     card.style.left = left + "px";
     card.style.top = top + "px";
@@ -599,12 +626,13 @@
     const card = document.getElementById("event-card");
     if (card) {
       card.classList.add("hidden");
-      card.classList.remove("card-anchored");
+      card.classList.remove("card-anchored", "card-below");
       card.style.left = "";
       card.style.top = "";
       card.style.bottom = "";
       card.style.width = "";
       card.style.transform = "";
+      card.style.removeProperty("--tip-x");
     }
   }
 
