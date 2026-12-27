@@ -3,7 +3,7 @@
 Live map of events in Angola. Map is the product.
 
 **Live:** https://metatronangola.pages.dev  
-**Updated:** 2026-12-27 (anuncie brand carousel · safety-first bottom slot · live viewers)
+**Updated:** 2026-12-27 (anuncie · live viewers · filter badge · card tip · UI z-fix · SW v5-3)
 
 ## Documentation rule
 
@@ -62,6 +62,10 @@ Filters will use this list. Do not open “any category” without product appro
 - Control: “Ir para Luanda” / other provinces (list TBD; start major provinces)  
 - Clustering or slight offset when pins overlap (decide at Phase 2)  
 - Paid amplify / extra exposure = later monetisation  
+- **Bounds:** fit uses `ANGOLA_BOUNDS`; hard `maxBounds` is slightly padded (`MAP_MAX_BOUNDS`) with viscosity 0.6 so zoom-out does not rubber-band hard  
+- **Tiles:** OSM with `noWrap: true` + bounds to avoid ocean seam/grid artifacts  
+- **Card while panning/zooming:** reposition only on `moveend` / `zoomend` (not every frame — was janking desktop zoom)  
+- **Desktop detail (≥900px):** opening the side sheet hides the floating pin card; closing the sheet restores it if a pin is still selected  
 
 ### Live viewers (social proof)
 
@@ -87,6 +91,22 @@ Filters will use this list. Do not open “any category” without product appro
 
 - If token in storage: **optimistic** `showApp()` before `/host/me` resolves — prevents login form flash on reload  
 - On `/host/me` failure: clear token and `showAuth()`  
+
+### UI stacking (chrome must never disappear under the map)
+
+| Token | Value | Role |
+|-------|-------|------|
+| `--z-map` | 1 | `#map` / `.map-root` only |
+| `--z-ui` | 1200 | top bar, legend, map-tools, bottom slot |
+| `--z-panel` | 1400 | filters / goto drawers |
+| `--z-card` | 1500 | event card |
+| `--z-sheet` | 1600 | detail sheet |
+| `--z-lightbox` | 1700 | flyer lightbox / install |
+
+- `.map-root` uses `isolation: isolate` so Leaflet internal panes (marker ~600, popup ~700) cannot paint over chrome  
+- `#map-loading` stays at z-index **2** (above map, below chrome)  
+- After map init: `invalidateSize` + re-`fitBounds` on next frame; also on window resize  
+- PWA cache version: `metatron-v5-3-zfix` in `sw.js` — bump on any chrome/layout CSS change  
 
 ### Card (compact)
 

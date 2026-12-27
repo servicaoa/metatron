@@ -55,6 +55,11 @@
     [-18.5, 11.0],
     [-4.0, 24.5],
   ];
+  /** Slightly padded bounds so zoom-out does not rubber-band against the hard edge */
+  const MAP_MAX_BOUNDS = [
+    [-20.5, 8.5],
+    [-2.0, 27.0],
+  ];
 
   const PLACES = [
     { name: "Angola (todo o país)", bounds: ANGOLA_BOUNDS },
@@ -121,25 +126,32 @@
 
   function initMap() {
     const bounds = L.latLngBounds(ANGOLA_BOUNDS[0], ANGOLA_BOUNDS[1]);
+    const maxBounds = L.latLngBounds(MAP_MAX_BOUNDS[0], MAP_MAX_BOUNDS[1]);
     map = L.map("map", {
       zoomControl: false,
       attributionControl: false,
-      maxBounds: bounds,
-      maxBoundsViscosity: 0.85,
+      maxBounds,
+      maxBoundsViscosity: 0.6,
       minZoom: 5,
       maxZoom: 18,
+      // Avoid world-wrap / duplicate-world glitches when zooming out
+      worldCopyJump: false,
     }).fitBounds(bounds, { padding: [16, 16] });
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "",
+      // noWrap reduces seam/grid artifacts over ocean when near bounds
+      noWrap: true,
+      bounds: maxBounds,
     }).addTo(map);
 
     markersLayer = L.layerGroup().addTo(map);
     map.on("click", () => closeCard());
-    map.on("move", onMapMove);
-    map.on("zoom", onMapMove);
+    // Reposition card only when gesture ends — continuous move/zoom was janking the map
+    map.on("moveend", onMapMoveEnd);
+    map.on("zoomend", onMapMoveEnd);
     // Leaflet often mis-sizes if layout is not final at init — fix after paint
     requestAnimationFrame(() => {
       try {
@@ -152,16 +164,26 @@
     window.addEventListener("resize", () => {
       try {
         map.invalidateSize({ animate: false });
+        onMapMoveEnd();
       } catch {
         /* ignore */
       }
     });
   }
 
-  function onMapMove() {
+  function onMapMoveEnd() {
     if (!selectedId) return;
     const ev = allEvents.find((e) => e.id === selectedId);
     if (ev) positionCardAbovePin(ev);
+  }
+
+  function refreshMapSize() {
+    if (!map) return;
+    try {
+      map.invalidateSize({ animate: false });
+    } catch {
+      /* ignore */
+    }
   }
 
   function syncBottomInset() {
@@ -667,7 +689,16 @@
         <button type="submit" class="btn-primary">Confirmar presença</button>
       </form>
     `;
+    // Desktop: sheet is a side panel — hide floating card to avoid dual UI fighting the map
+    if (window.matchMedia("(min-width: 900px)").matches) {
+      const card = document.getElementById("event-card");
+      if (card) {
+        card.classList.add("hidden");
+        card.classList.remove("card-anchored", "card-below");
+      }
+    }
     document.getElementById("detail-sheet")?.classList.remove("hidden");
+    requestAnimationFrame(refreshMapSize);
     const form = document.getElementById("rsvp-form");
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -685,6 +716,20 @@
 
   function closeDetail() {
     document.getElementById("detail-sheet")?.classList.add("hidden");
+    requestAnimationFrame(() => {
+      refreshMapSize();
+      // Restore floating card if pin still selected (mobile / after sheet close)
+      if (selectedId) {
+        const ev = allEvents.find((e) => e.id === selectedId);
+        if (ev) {
+          const card = document.getElementById("event-card");
+          if (card) {
+            card.classList.remove("hidden");
+            positionCardAbovePin(ev);
+          }
+        }
+      }
+    });
   }
 
   async function submitRsvp(eventId, fields) {

@@ -48,6 +48,7 @@ No queued product work beyond the pending publish list below.
 - **Ir para loading:** full-map cover with logo-mark pulse until tiles settle / timeout (`#map-loading`)
 - **Card tip:** pointy callout toward pin (CSS triangle + `--tip-x`; flips with `.card-below`)
 - **UI chrome z-fix:** `--z-ui: 1200` (above Leaflet marker/popup panes), `isolation: isolate` on `.map-root`, map-loading z=2, SW `metatron-v5-3-zfix`, `map.invalidateSize` after init
+- **Desktop map zoom fix:** card repositions only on `moveend`/`zoomend`; padded `MAP_MAX_BOUNDS` + softer viscosity; tile `noWrap`; hide floating card when detail sheet open on desktop
 - Touched: `index.html`, `js/app.js`, `js/host.js`, `css/styles.css`, `sw.js`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
@@ -102,3 +103,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-27 | Host: no login flash on reload (optimistic showApp). Filters: active-count badge. Ir para: map loading cover with pin logo |
 | 2026-12-27 | Event card: Tem Gelo–style pointy tip toward pin (`--tip-x`, `card-below` flip) |
 | 2026-12-27 | UI chrome fix: --z-ui 1200 above Leaflet panes, map isolation, SW v5-3, invalidateSize |
+| 2026-12-27 | Desktop map: end-only card reposition, padded maxBounds, noWrap tiles, card hides under detail sheet |
