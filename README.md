@@ -6,7 +6,9 @@ Live map of what’s happening in Angola — parties, concerts, réveillon, and 
 
 **Status:** Live / stable on Cloudflare Pages + Worker + D1.  
 **Live URL:** https://metatronangola.pages.dev  
-**Worker:** https://metatron-api.antilopesao.workers.dev
+**Worker:** https://metatron-api.antilopesao.workers.dev  
+
+Top bar: event count + deterministic **espectadores ao vivo** (21–252, same for every visitor in each 10-min window).
 
 ## Documentation rule (standing order)
 

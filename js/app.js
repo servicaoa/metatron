@@ -10,6 +10,7 @@
   const SAFETY_MS = 10000;
   const PROMO_ROTATE_MS = 12000;
   const ANUNCIE_ROTATE_MS = 20000;
+  const LIVE_VIEWERS_WINDOW_MS = 10 * 60 * 1000; // 10 min — same number for all visitors in window
   /** Brand slides first, then generic organizer + business. Each 20s. */
   const ANUNCIE_SLIDES = [
     {
@@ -107,8 +108,12 @@
     loadCatalog();
     setInterval(loadCatalog, POLL_MS);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") loadCatalog();
+      if (document.visibilityState === "visible") {
+        loadCatalog();
+        refreshLiveViewers();
+      }
     });
+    startLiveViewersClock();
     startSafetyTimer();
     syncBottomInset();
     window.addEventListener("resize", syncBottomInset);
@@ -267,6 +272,7 @@
     if (!API_BASE || API_BASE.includes("example.workers.dev")) {
       if (!catalogLoadedOnce) {
         setCount("API offline");
+        showLiveViewers(false);
         catalogLoadedOnce = true;
       }
       return;
@@ -280,12 +286,14 @@
       allEvents = Array.isArray(data.events) ? data.events : [];
       promoSlots = Array.isArray(data.promo) ? data.promo : [];
       catalogLoadedOnce = true;
+      showLiveViewers(true);
       renderMarkers();
       updatePromo();
     } catch (err) {
       console.warn("catalog load failed", err);
       if (!catalogLoadedOnce) {
         setCount("Sem ligação");
+        showLiveViewers(false);
         catalogLoadedOnce = true;
       }
     }
@@ -375,6 +383,46 @@
   function setCount(text) {
     const el = document.getElementById("event-count");
     if (el) el.textContent = text;
+  }
+
+  /** Deterministic live viewers for the current 10-min UTC window.
+   *  Same window → same number for every visitor in Angola (21–252). */
+  function liveViewersForWindow(nowMs) {
+    const window = Math.floor((nowMs || Date.now()) / LIVE_VIEWERS_WINDOW_MS);
+    // simple integer hash (stable across browsers)
+    let h = window | 0;
+    h = Math.imul((h >>> 16) ^ h, 0x45d9f3b);
+    h = Math.imul((h >>> 16) ^ h, 0x45d9f3b);
+    h = (h >>> 16) ^ h;
+    return 21 + (Math.abs(h) % 232); // inclusive 21..252
+  }
+
+  function showLiveViewers(show) {
+    const el = document.getElementById("live-viewers");
+    if (!el) return;
+    if (show) {
+      el.classList.remove("hidden");
+      refreshLiveViewers();
+    } else {
+      el.classList.add("hidden");
+    }
+  }
+
+  function refreshLiveViewers() {
+    const num = document.getElementById("live-viewers-num");
+    if (num) num.textContent = String(liveViewersForWindow());
+  }
+
+  function startLiveViewersClock() {
+    refreshLiveViewers();
+    // Align next tick to the next 10-min boundary, then every 10 min
+    const now = Date.now();
+    const msIntoWindow = now % LIVE_VIEWERS_WINDOW_MS;
+    const msToNext = LIVE_VIEWERS_WINDOW_MS - msIntoWindow;
+    setTimeout(() => {
+      refreshLiveViewers();
+      setInterval(refreshLiveViewers, LIVE_VIEWERS_WINDOW_MS);
+    }, msToNext + 50);
   }
 
   // ─── card / detail ───────────────────────────────────────

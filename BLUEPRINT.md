@@ -3,7 +3,7 @@
 Live map of events in Angola. Map is the product.
 
 **Live:** https://metatronangola.pages.dev  
-**Updated:** 2026-12-27 (anuncie brand carousel · safety-first bottom slot)
+**Updated:** 2026-12-27 (anuncie brand carousel · safety-first bottom slot · live viewers)
 
 ## Documentation rule
 
@@ -62,6 +62,15 @@ Filters will use this list. Do not open “any category” without product appro
 - Control: “Ir para Luanda” / other provinces (list TBD; start major provinces)  
 - Clustering or slight offset when pins overlap (decide at Phase 2)  
 - Paid amplify / extra exposure = later monetisation  
+
+### Live viewers (social proof)
+
+- Top bar under event count: `espectadores ao vivo: N`  
+- **N** is deterministic from the current 10-minute UTC window (`Math.floor(Date.now() / 600000)` → stable hash → range **21–252**)  
+- Same window → **identical number for every visitor** (no per-browser random, no Worker call)  
+- Shown after successful catalog load; hidden on offline / API error  
+- Clock aligns to window boundaries so all clients roll over together  
+- Implementation: `js/app.js` (`liveViewersForWindow`, `startLiveViewersClock`); markup in `index.html` `#live-viewers`  
 
 ### Card (compact)
 

@@ -6,7 +6,7 @@
 > **Free-tier rule:** This file is the single source of truth for the next AI. Update it in the same change as any work. Sessions can end without warning.
 
 ## One-liner
-PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, password-reset, and ads request flows are deployed and responding. Catalog returns real events with Cloudinary flyers.
+PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, password-reset, and ads request flows are deployed and responding. Catalog returns real events with Cloudinary flyers. Top-bar shows deterministic “espectadores ao vivo” (21–252, same for all visitors per 10-min window).
 
 ## Done
 - [x] Phase 0–3 (scaffold, schema/API, map, host)
@@ -34,7 +34,7 @@ PWA live on Cloudflare Pages + Worker + D1. Map, host portal, admin, anunciar, p
 - `API_BASE` in `js/shared.js` points at the live Worker
 
 ## Next task
-No queued product work beyond the change below.
+No queued product work beyond the pending publish list below.
 
 **Pending Pages publish** (done in artifacts; not live until GitHub copy + Pages):
 - **Bottom slot:** safety alone first (~10s); then anuncie; anuncie hidden while paid `#promo-bar` is visible
@@ -42,6 +42,7 @@ No queued product work beyond the change below.
   1–4 brands (Búzios, Achados, Wakanda, Workers Dev) — logo 36×36 + phrase only; whole bar → brand URL (new tab)
   5–6 generic organizer + business — **ANUNCIE** tag + phrase + **Quero anunciar** → `anunciar.html`
 - Bar max-height 64px, no border-top; logos in `images/ads/`
+- **Live viewers (2026-12-27):** under top-bar event count — `espectadores ao vivo: N` (N = deterministic 21–252 from 10-min UTC window; same for every visitor). Shown after successful catalog; hidden on offline/API error. Files: `index.html`, `js/app.js`, `css/styles.css`
 - Touched: `index.html`, `js/app.js`, `css/styles.css`, `images/ads/*`
 
 When starting work: read this file + HANDOFF + BLUEPRINT, implement the asked task only, then update STATUS / HANDOFF / README / BLUEPRINT in the same change.
@@ -92,3 +93,4 @@ curl -sS -X POST https://metatron-api.antilopesao.workers.dev/ads/request -H "Co
 | 2026-12-26 | Bottom slot: safety-only first; anuncie after dismiss; 20s rotate organizer↔business; anuncie hidden under paid promo |
 | 2026-12-26 | Anuncie brand carousel: Búzios, Achados, Wakanda, Workers Dev (logo+URL) then generic; bar max 64px |
 | 2026-12-27 | Anuncie UX: brands = logo+phrase only (tap → brand URL); generic = ANUNCIE + Quero anunciar; no bar border |
+| 2026-12-27 | Live viewers under event count: deterministic 21–252 per 10-min window (same for all visitors); hide on offline |

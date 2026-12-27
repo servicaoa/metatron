@@ -110,8 +110,29 @@ a { color: var(--electric-2); }
   color: var(--muted);
   background: var(--surface-2);
   padding: 0.3rem 0.55rem;
-  border-radius: 999px;
+  border-radius: 12px;
   white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+  line-height: 1.2;
+}
+.top-meta .event-count {
+  font-size: 0.78rem;
+}
+.top-meta .live-viewers {
+  font-size: 0.65rem;
+  color: var(--muted);
+  opacity: 0.9;
+}
+.top-meta .live-viewers.hidden {
+  display: none;
+}
+.top-meta .live-viewers-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  opacity: 0.85;
 }
 
 /* Legend */
